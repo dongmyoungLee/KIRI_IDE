@@ -42,6 +42,34 @@ let disposed = false
 /** 지금까지 화면에 쓴 출력의 끝 위치. 보관 출력을 받기 전에는 -1 */
 let pos = -1
 
+/*
+ * Shift+Enter 와 한글 조합: IME 에 따라 (1) 조합 중인 키(keyCode 229)로 오거나 (2) 조합을 먼저 끝내고 보통 Enter 로 온다.
+ * 어느 쪽이든 확정된 마지막 글자는 xterm 이 compositionend 뒤에 한 박자 늦게(setTimeout) 보내므로,
+ * 줄바꿈을 바로 보내면 그 글자가 다음 줄로 내려간다. 그래서 조합 상태를 직접 따라가다가 글자가 실제로 나간 뒤에 줄바꿈을 보낸다.
+ */
+let composing = false
+/** 마지막 compositionend 시각(performance.now). 직후에는 확정된 글자가 아직 안 나갔을 수 있다 */
+let compositionEndAt = -Infinity
+/** 확정된 글자를 기다리는 줄바꿈이 있는지 */
+let newlineWaiting = false
+let newlineTimer: ReturnType<typeof setTimeout> | undefined
+/** compositionend 직후 이 시간 안의 Shift+Enter 는 글자가 나갈 때까지 기다린다 */
+const JUST_COMPOSED_MS = 150
+
+function sendNewline(): void {
+  if (newlineTimer !== undefined) clearTimeout(newlineTimer)
+  newlineTimer = undefined
+  newlineWaiting = false
+  if (!disposed && props.info.state === 'running') window.api.writeTerminal(props.info.id, '\x1b\r')
+}
+
+/** 확정된 글자가 나가면(onData) 바로, 안 나오면 ms 뒤에 줄바꿈을 보낸다 */
+function waitNewline(ms: number): void {
+  newlineWaiting = true
+  if (newlineTimer !== undefined) clearTimeout(newlineTimer)
+  newlineTimer = setTimeout(sendNewline, ms)
+}
+
 function fontSize(): number {
   const n = settings.data?.terminal.fontSize ?? 13
   return Number.isFinite(n) ? Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, n)) : 13
@@ -119,11 +147,11 @@ function onKey(e: KeyboardEvent): boolean {
   // Shift+Enter: 줄바꿈(Claude Code 입력창). 터미널은 Shift+Enter 와 Enter 를 구분해 보내지 못하므로 ESC+Enter 를 대신 보낸다.
   if ((e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (e.type === 'keydown' && props.info.state === 'running') {
-      const id = props.info.id
-      const send = (): void => window.api.writeTerminal(id, '\x1b\r')
-      // 한글을 조합하는 중이면 그 글자가 먼저 들어간 뒤에 줄을 바꾼다(바로 보내면 마지막 글자가 다음 줄로 내려간다)
-      if (e.isComposing || e.keyCode === 229) setTimeout(send, 60)
-      else send()
+      // 이미 기다리는 줄바꿈이 있으면(같은 키가 229 와 Enter 로 두 번 오는 IME) 한 번만 보낸다
+      if (newlineWaiting) return false
+      if (composing || e.isComposing || e.keyCode === 229) waitNewline(1000)
+      else if (performance.now() - compositionEndAt < JUST_COMPOSED_MS) waitNewline(80)
+      else sendNewline()
     }
     return false
   }
@@ -185,7 +213,21 @@ async function open(): Promise<void> {
     t.registerLinkProvider(urlLinkProvider(t, openLink))
     t.onData((data) => {
       if (props.info.state === 'running') window.api.writeTerminal(id, data)
+      // 조합이 끝나 확정된 글자가 나갔으면 기다리던 줄바꿈을 그 뒤에 보낸다
+      if (newlineWaiting && !composing) sendNewline()
     })
+    const input = t.textarea
+    if (input) {
+      input.addEventListener('compositionstart', () => {
+        composing = true
+      })
+      input.addEventListener('compositionend', () => {
+        composing = false
+        compositionEndAt = performance.now()
+        // 확정된 글자가 비어 onData 가 오지 않는 경우를 위해 짧게 다시 건다
+        if (newlineWaiting) waitNewline(80)
+      })
+    }
     t.onResize((next) => {
       terminals.rememberSize(next)
       window.api.resizeTerminal(id, next.cols, next.rows)
@@ -278,6 +320,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  if (newlineTimer !== undefined) clearTimeout(newlineTimer)
   detach()
   observer?.disconnect()
   if (frame !== 0) cancelAnimationFrame(frame)

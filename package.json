@@ -1,7 +1,7 @@
 {
   "name": "kiri-ide",
   "productName": "KIRI IDE",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "업체별 개발 환경을 전환하는 IDE",
   "author": "KIRI IDE",
   "license": "MIT",

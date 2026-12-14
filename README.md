@@ -7,7 +7,7 @@
 
 ## 다운로드
 
-[**KIRI-IDE-Setup-0.1.0.exe 받기**](https://github.com/dongmyoungLee/KIRI_IDE/releases/latest)
+[**설치 파일 받기 (KIRI-IDE-Setup.exe)**](https://github.com/dongmyoungLee/KIRI_IDE/releases/latest)
 
 받은 파일을 실행하면 설치되고 바로 시작됩니다.
 
