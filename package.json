@@ -5,7 +5,7 @@
   "description": "업체별 개발 환경을 전환하는 IDE",
   "author": "KIRI IDE",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/dongmyoungLee/KIRE_IDE.git" },
+  "repository": { "type": "git", "url": "https://github.com/dongmyoungLee/KIRI_IDE.git" },
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
