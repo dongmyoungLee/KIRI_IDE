@@ -1,0 +1,44 @@
+{
+  "name": "kiri-ide",
+  "productName": "KIRI IDE",
+  "version": "0.1.0",
+  "description": "업체별 개발 환경을 전환하는 IDE",
+  "author": "KIRI IDE",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/dongmyoungLee/KIRE_IDE.git" },
+  "private": true,
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --win"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-vue-next": "^1.0.0",
+    "markdown-it": "^15.0.3",
+    "monaco-editor": "^0.58.0",
+    "pinia": "^4.1.0",
+    "pretendard": "^1.3.9",
+    "reka-ui": "^2.12.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.3.14"
+  }
+}

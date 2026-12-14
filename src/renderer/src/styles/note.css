@@ -1,0 +1,39 @@
+/* 노트 본문(마크다운을 HTML 로 바꾼 결과, v-html). 스코프 스타일이 닿지 않아 전역 클래스 .md 아래에 둔다. */
+.md { font-family: var(--docfont); font-size: var(--doc); line-height: var(--doclh); user-select: text; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1 { font-size: var(--h1); font-weight: 700; line-height: 1.35; margin: 1.4em 0 .5em; letter-spacing: -.01em; }
+.md h2 { font-size: var(--h2); font-weight: 650; line-height: 1.4; margin: 1.4em 0 .5em; }
+.md h3 { font-size: 17px; font-weight: 600; line-height: 1.45; margin: 1.2em 0 .4em; }
+.md h4, .md h5, .md h6 { font-size: var(--doc); font-weight: 600; margin: 1em 0 .3em; }
+.md p { margin: .6em 0; }
+.md ul, .md ol { padding-left: 1.4em; margin: .4em 0; }
+.md li { margin: .15em 0; }
+.md ul.task-list { padding-left: 0; list-style: none; }
+.md li.task { list-style: none; margin: 0; }
+.md li.task > ul, .md li.task > ol { padding-left: 26px; }
+.md .todo { display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; cursor: pointer; }
+.md .todo .cbx { margin-top: 5px; }
+.md .todo input:checked + span { color: var(--t3); }
+.md blockquote {
+  border-left: 3px solid var(--bd2); padding: 2px 0 2px 14px; color: var(--t2); margin: 12px 0;
+}
+.md blockquote p { margin: .3em 0; }
+.md .tbl { overflow-x: auto; margin: 10px 0; }
+.md table { border-collapse: collapse; width: 100%; font-size: var(--fs); line-height: 1.5; }
+.md th { text-align: left; font-size: 12px; font-weight: 600; color: var(--t2); background: var(--app); padding: 8px 12px; border-bottom: 1px solid var(--bd); }
+.md td { padding: 8px 12px; border-bottom: 1px solid var(--bd); vertical-align: top; }
+.md code, .md-inline code { font-family: var(--mono); font-size: .88em; background: var(--ti-neu); padding: 1px 5px; border-radius: var(--rt); }
+.md pre { background: var(--log); border: 1px solid var(--bd); border-radius: var(--r); padding: 12px 14px; overflow: auto; margin: .8em 0; }
+.md pre code { background: none; padding: 0; font-size: var(--logfs); line-height: 1.6; }
+.md hr { border: 0; border-top: 1px solid var(--bd); margin: 1.2em 0; }
+.md a { color: var(--info); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: 2px; }
+.md img { max-width: 100%; }
+/* [태그] 는 글 속 제자리에 그린다(앞뒤 띄어쓰기는 원문 그대로) */
+.md .tag, .md-inline .tag { margin: 0 1px; vertical-align: 1px; }
+/* 제목 줄(카드 제목, 문서 제목) 안의 링크 */
+.md-inline a { color: var(--info); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* 노트 안에서 찾기(Ctrl+F): 일치하는 글자 전부, 그리고 현재 결과 */
+::highlight(note-find) { background-color: color-mix(in srgb, var(--warn) 34%, transparent); }
+::highlight(note-find-cur) { background-color: var(--warn); color: var(--app); }

@@ -1,0 +1,335 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import '@xterm/xterm/css/xterm.css'
+import { FONT_SIZE_RANGE, freshPart, type TerminalChunk, type TerminalInfo } from '@shared/terminal'
+import { RESUME_FAILED_TEXT } from '@shared/claudeTabs'
+import { useSettings } from '@/stores/settings'
+import { useTerminals } from '@/stores/terminals'
+import { useClients } from '@/stores/clients'
+import { useSwitch } from '@/stores/switch'
+import { branchMismatchText } from '@/branchCheck'
+import { appShortcut, clipboardKey, terminalShortcut, zoomKey, zoomedSize, type ZoomAction } from '@/terminalKeys'
+import { readTerminalFont, readTerminalTheme } from '@/terminalTheme'
+import { urlLinkProvider } from '@/terminalLinks'
+import { readRecolorRules, recolor, type RecolorRule } from '@/terminalRecolor'
+
+/** 터미널 하나의 화면. 탭을 바꿔도 없애지 않고 숨기기만 하므로 내용과 스크롤 위치가 유지된다. */
+// plain: 끝났을 때의 "다시 시작" 줄을 보이지 않는다(로그인 창처럼 한 번 쓰고 닫는 터미널)
+const props = defineProps<{ info: TerminalInfo; visible: boolean; plain?: boolean }>()
+
+const settings = useSettings()
+const terminals = useTerminals()
+const clients = useClients()
+const sw = useSwitch()
+
+const host = ref<HTMLElement | null>(null)
+const endedText = computed(() => (props.info.exitCode === null ? '종료됨' : `종료됨(코드 ${props.info.exitCode})`))
+
+let term: Terminal | null = null
+let fit: FitAddon | null = null
+let observer: ResizeObserver | null = null
+let detach: () => void = () => undefined
+let frame = 0
+let opening = false
+/** 되살린 탭을 이어 여는 중 */
+const waking = ref(false)
+/** 이어 열기 전에 알릴 브랜치 불일치 문구. 없으면 '' */
+const branchWarn = ref('')
+const switchBlocked = computed(() => sw.blockedReason(clients.list.find((c) => c.name === props.info.client) ?? null))
+let disposed = false
+/** 지금까지 화면에 쓴 출력의 끝 위치. 보관 출력을 받기 전에는 -1 */
+let pos = -1
+
+function fontSize(): number {
+  const n = settings.data?.terminal.fontSize ?? 13
+  return Number.isFinite(n) ? Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, n)) : 13
+}
+
+/** 글자 크기를 바꾼다(설정에 저장되어 모든 터미널에 적용된다) */
+function zoom(action: ZoomAction): void {
+  const next = zoomedSize(fontSize(), action, FONT_SIZE_RANGE)
+  if (next === fontSize()) return
+  settings.update({ terminal: { fontSize: next } }).catch((e: unknown) => console.error('글자 크기를 바꾸지 못했습니다', e))
+}
+
+/** Ctrl + 휠로도 확대·축소한다 */
+function onWheel(e: WheelEvent): void {
+  if (!e.ctrlKey || e.deltaY === 0) return
+  e.preventDefault()
+  zoom(e.deltaY < 0 ? 'in' : 'out')
+}
+
+function refit(): void {
+  const el = host.value
+  if (!term || !fit || !el || el.clientWidth === 0 || el.clientHeight === 0) return
+  try {
+    fit.fit()
+  } catch (e: unknown) {
+    console.error('터미널 크기를 맞추지 못했습니다', e)
+  }
+}
+
+/** 크기 변경이 연달아 올 때 한 프레임에 한 번만 맞춘다 */
+function scheduleFit(): void {
+  if (frame !== 0) return
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    refit()
+  })
+}
+
+function copySelection(): void {
+  if (!term) return
+  const text = term.getSelection()
+  term.clearSelection()
+  if (text === '') return
+  window.api.writeClipboard(text).catch((e: unknown) => console.error('복사하지 못했습니다', e))
+}
+
+/** 우클릭 붙여넣기. 키(Ctrl+V, Shift+Insert)는 브라우저의 붙여넣기를 그대로 쓴다. */
+async function paste(): Promise<void> {
+  try {
+    const text = await window.api.readClipboard()
+    if (text !== '' && term && props.info.state === 'running') term.paste(text)
+  } catch (e: unknown) {
+    console.error('붙여넣지 못했습니다', e)
+  }
+}
+
+/** false 를 돌려주면 xterm 이 그 키를 처리하지 않는다(앱 단축키는 window 의 처리기로 올라간다) */
+/** 터미널에 나온 주소를 기본 브라우저로 연다(http, https 만) */
+function openLink(url: string): void {
+  if (!/^https?:\/\//i.test(url)) return
+  window.api.openExternal(url).catch((e: unknown) => console.error('링크를 열지 못했습니다', e))
+}
+
+function onKey(e: KeyboardEvent): boolean {
+  // 앱 단축키(Ctrl+K, Ctrl+B, Ctrl+`, Ctrl+Enter, Ctrl+1..4)는 셸로 보내지 않는다. keypress 로도 새지 않게 모든 종류의 키 이벤트를 막는다.
+  if (appShortcut(e) !== null) return false
+  const z = zoomKey(e)
+  if (z !== null) {
+    if (e.type === 'keydown') {
+      e.preventDefault()
+      zoom(z)
+    }
+    return false
+  }
+  // Shift+Enter: 줄바꿈(Claude Code 입력창). 터미널은 Shift+Enter 와 Enter 를 구분해 보내지 못하므로 ESC+Enter 를 대신 보낸다.
+  if ((e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (e.type === 'keydown' && props.info.state === 'running') {
+      const id = props.info.id
+      const send = (): void => window.api.writeTerminal(id, '\x1b\r')
+      // 한글을 조합하는 중이면 그 글자가 먼저 들어간 뒤에 줄을 바꾼다(바로 보내면 마지막 글자가 다음 줄로 내려간다)
+      if (e.isComposing || e.keyCode === 229) setTimeout(send, 60)
+      else send()
+    }
+    return false
+  }
+  if (e.type !== 'keydown') return true
+  if (terminalShortcut(e) !== null) return false
+  const action = clipboardKey(e, term?.hasSelection() ?? false)
+  if (action === null) return true
+  // 붙여넣기: xterm 이 키를 삼키지 않게만 하면 브라우저가 붙여넣기를 일으키고 xterm 이 그 내용을 받아 넣는다
+  if (action === 'paste') return false
+  e.preventDefault()
+  copySelection()
+  return false
+}
+
+let recolorRules: RecolorRule[] = []
+
+function write(chunk: TerminalChunk): void {
+  const part = freshPart(pos, chunk)
+  pos = Math.max(pos, chunk.offset + chunk.data.length)
+  if (part !== '') term?.write(recolor(part, recolorRules))
+}
+
+/** 처음 보일 때 한 번: 화면을 만들고 지금까지의 출력을 되살린 뒤 실시간 출력을 잇는다 */
+async function open(): Promise<void> {
+  if (opening || term || !host.value) return
+  opening = true
+  const id = props.info.id
+  try {
+    const size = fontSize()
+    try {
+      // 글꼴이 준비되기 전에 열면 글자 폭을 잘못 재서 칸이 어긋난다
+      await Promise.all([document.fonts.load(`${size}px "D2Coding"`), document.fonts.load(`700 ${size}px "D2Coding"`)])
+    } catch (e: unknown) {
+      console.error('터미널 글꼴을 불러오지 못했습니다', e)
+    }
+    if (disposed || !host.value) return
+
+    recolorRules = readRecolorRules()
+    const t = new Terminal({
+      fontFamily: readTerminalFont(),
+      fontSize: size,
+      fontWeightBold: '600',
+      lineHeight: 1.2,
+      cursorBlink: true,
+      scrollback: 10000,
+      theme: readTerminalTheme(),
+      // 흐린 글자·색 배경 위 글자도 읽히도록 글자색 대비를 자동으로 올린다
+      minimumContrastRatio: 4.5,
+      // 프로그램이 직접 건 링크(OSC 8): Ctrl+클릭으로 연다
+      linkHandler: { activate: (e, uri) => { if (e.ctrlKey || e.metaKey) openLink(uri) } },
+      windowsPty: window.api.osBuild > 0 ? { backend: 'conpty', buildNumber: window.api.osBuild } : undefined
+    })
+    const f = new FitAddon()
+    t.loadAddon(f)
+    t.open(host.value)
+    term = t
+    fit = f
+    t.attachCustomKeyEventHandler(onKey)
+    t.registerLinkProvider(urlLinkProvider(t, openLink))
+    t.onData((data) => {
+      if (props.info.state === 'running') window.api.writeTerminal(id, data)
+    })
+    t.onResize((next) => {
+      terminals.rememberSize(next)
+      window.api.resizeTerminal(id, next.cols, next.rows)
+    })
+    refit()
+    // 맞춘 크기가 기본값과 같으면 onResize 가 오지 않으므로 한 번은 직접 알린다
+    terminals.rememberSize({ cols: t.cols, rows: t.rows })
+    window.api.resizeTerminal(id, t.cols, t.rows)
+
+    const queue: TerminalChunk[] = []
+    detach = terminals.attach(id, (chunk) => {
+      if (pos < 0) queue.push(chunk)
+      else write(chunk)
+    })
+    const replay = await window.api.terminalReplay(id)
+    if (disposed) return
+    t.write(recolor(replay.data, recolorRules))
+    pos = replay.offset + replay.data.length
+    for (const chunk of queue) write(chunk)
+
+    observer = new ResizeObserver(scheduleFit)
+    observer.observe(host.value)
+    if (props.visible) t.focus()
+    // 앱을 켤 때 되살린 탭: 처음 화면에 보이는 지금, 맞춘 크기로 저장된 대화를 이어 연다
+    if (props.info.state === 'waiting' && !sw.busy) await resume()
+  } catch (e: unknown) {
+    console.error('터미널 화면을 만들지 못했습니다', e)
+    terminals.error = '터미널 화면을 만들지 못했습니다. 탭을 닫고 다시 열어 주세요.'
+  } finally {
+    opening = false
+  }
+}
+
+/** 되살린 탭을 띄운다(저장된 대화를 이어 연다). 띄우지 못하면 탭은 대기 상태로 남고 아래 줄의 단추로 다시 시도할 수 있다 */
+async function resume(force = false): Promise<void> {
+  if (waking.value || props.info.state !== 'waiting') return
+  waking.value = true
+  try {
+    // 새 터미널을 열 때와 같은 규칙: 저장소가 이 업체의 브랜치가 아니면(다른 업체로 전환해 둔 동안) 조용히 이어 열지 않고 먼저 묻는다
+    if (!force) {
+      const text = await branchMismatchText(clients.list.find((c) => c.name === props.info.client)?.profile ?? null)
+      branchWarn.value = text
+      if (text !== '') return
+    }
+    branchWarn.value = ''
+    await terminals.wake(props.info.id, { cols: term?.cols ?? 80, rows: term?.rows ?? 24 })
+    term?.focus()
+  } finally {
+    waking.value = false
+  }
+}
+
+async function restart(): Promise<void> {
+  await terminals.restart(props.info.id, { cols: term?.cols ?? 80, rows: term?.rows ?? 24 })
+  term?.focus()
+}
+
+watch(() => props.visible, (visible) => {
+  if (!visible) return
+  if (!term) {
+    void nextTick(open)
+    return
+  }
+  void nextTick(() => {
+    refit()
+    term?.focus()
+    // 업체 전환으로 멈춰 둔 탭을 다시 보게 됐다: 같은 대화를 이어 연다(전환이 도는 중에는 기다린다)
+    if (props.info.state === 'waiting' && !sw.busy) void resume()
+  })
+})
+
+function switchHere(): void {
+  sw.request('switch', props.info.client)
+}
+
+// 앱 테마가 바뀌면 열려 있는 터미널의 색도 바꾼다(문서의 data-theme 이 바뀐 뒤에 읽는다)
+watch(() => settings.resolvedTheme, () => {
+  if (term) term.options.theme = readTerminalTheme()
+}, { flush: 'post' })
+
+watch(fontSize, (size) => {
+  if (!term) return
+  term.options.fontSize = size
+  scheduleFit()
+})
+
+onMounted(() => {
+  if (props.visible) void open()
+})
+
+onBeforeUnmount(() => {
+  disposed = true
+  detach()
+  observer?.disconnect()
+  if (frame !== 0) cancelAnimationFrame(frame)
+  try {
+    term?.dispose()
+  } catch (e: unknown) {
+    console.error('터미널 화면을 정리하지 못했습니다', e)
+  }
+  term = null
+  fit = null
+})
+</script>
+
+<template>
+  <div class="term-pane">
+    <div class="term-wrap" @contextmenu.prevent="paste" @wheel.capture="onWheel">
+      <div ref="host" class="term-host"></div>
+    </div>
+    <div v-if="info.state === 'waiting' && !plain" class="term-ended" role="status">
+      <span v-if="waking">이전 대화를 이어 여는 중</span>
+      <template v-else-if="branchWarn !== ''">
+        <span class="warn">{{ branchWarn }}. 전환해야 브랜치가 바뀝니다.</span>
+        <button class="btn pri" type="button" :disabled="switchBlocked !== ''" :title="switchBlocked" @click="switchHere">이 업체로 전환</button>
+        <button class="btn" type="button" @click="resume(true)">그대로 이어 열기</button>
+      </template>
+      <template v-else>
+        <span>이어 열기 대기</span>
+        <button class="btn" type="button" @click="resume()">이어 열기</button>
+        <button class="btn" type="button" @click="restart">새 대화로 열기</button>
+      </template>
+    </div>
+    <div v-else-if="info.resumeFailed && !plain" class="term-ended" role="status">
+      <span>{{ RESUME_FAILED_TEXT }}</span>
+      <!-- 떠 있는 동안에는 앱이 새 대화로 다시 띄우는 중이다. 그것도 못 했을 때만 단추를 보인다 -->
+      <button v-if="info.state === 'exited'" class="btn" type="button" @click="restart">새 대화로 열기</button>
+    </div>
+    <div v-else-if="info.state === 'exited' && !plain" class="term-ended" role="status">
+      <span>{{ endedText }}</span>
+      <button class="btn" type="button" @click="restart">다시 시작</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.term-pane { height: 100%; display: grid; grid-template-rows: 1fr auto; min-height: 0; min-width: 0; background: var(--term-bg); }
+.term-wrap { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+/* 크기 맞춤이 안쪽 여백을 계산에 넣지 못하므로 여백은 위치로 준다. 내용 높이에 끌려가지 않게 절대 위치로 둔다. */
+.term-host { position: absolute; inset: 8px 4px 8px 12px; overflow: hidden; }
+.term-ended {
+  display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); border-top: 1px solid var(--bd);
+  color: var(--t2); font-size: var(--fss);
+}
+.term-ended .btn { height: 26px; padding: 0 12px; }
+.term-ended .warn { color: var(--warn); user-select: text; }
+</style>

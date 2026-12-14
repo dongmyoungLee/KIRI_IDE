@@ -1,0 +1,57 @@
+/* 터미널 글꼴: D2Coding (SIL Open Font License 1.1, NAVER). 설치돼 있지 않아도 쓰도록 앱에 넣는다 */
+@font-face { font-family: "D2Coding"; src: local("D2Coding"), url("../assets/fonts/D2Coding.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "D2Coding"; src: local("D2Coding Bold"), url("../assets/fonts/D2Coding-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+/* A 그래파이트 디자인 토큰. 컴포넌트에서는 hex 를 쓰지 않고 이 변수만 쓴다. */
+html[data-theme=dark] {
+  --app: #0A0A0B; --panel: #111113; --float: #18181B; --bd: #202024; --bd2: #323238;
+  --t1: #EDEDEF; --t2: #A1A1AA; --t3: #84848E;
+  --ac: #4F8EF7; --ac-on: #0A0A0B;
+  --run: #3FB950; --err: #F85149; --warn: #D29922; --info: #58A6FF;
+  --ti-run: #11261A; --ti-err: #2D1517; --ti-warn: #2B2110; --ti-info: #12223A; --ti-neu: #1C1C20;
+  --hover: #1A1A1D; --sel: #172238; --press: #212126; --log: #0D0D0F;
+  --btn-bg: #EDEDEF; --btn-fg: #0A0A0B;
+  --scrim: rgba(0, 0, 0, .6); --pop: 0 8px 24px rgba(0, 0, 0, .5);
+  /* 터미널: 바탕·글자는 화면 토큰을 따르고, ANSI 16색은 상태색(--err, --run, --warn, --info)과 같은 계열로 맞춘다 */
+  --term-bg: #1F2023; --term-fg: #E4E6EB; --term-cursor: #E6E6EA; --term-sel: #264F78;
+  --term-black: #5A626C; --term-red: var(--err); --term-green: var(--run); --term-yellow: var(--warn);
+  --term-blue: var(--info); --term-magenta: #BC8CFF; --term-cyan: #39C5CF; --term-white: #B1BAC4;
+  --term-bright-black: #7D8590; --term-bright-red: #FFA198; --term-bright-green: #56D364; --term-bright-yellow: #E3B341;
+  --term-bright-blue: #79C0FF; --term-bright-magenta: #D2A8FF; --term-bright-cyan: #56D4DD; --term-bright-white: #F0F6FC;
+  /* Git 그래프의 레인 색(브랜치 선마다 돌아가며 쓴다) */
+  --lane-0: #4F8EF7; --lane-1: #3FB950; --lane-2: #D29922; --lane-3: #BC8CFF; --lane-4: #39C5CF; --lane-5: #F778BA;
+  /* Git 파일 상태 글자: 수정 / 추가·추적 안 됨 / 삭제·충돌 / 이름 변경 */
+  --git-m: #E2C08D; --git-a: #73C991; --git-d: #F47067; --git-r: #6CB6FF;
+}
+
+html[data-theme=light] {
+  --app: #F4F4F5; --panel: #FFFFFF; --float: #FFFFFF; --bd: #E4E4E7; --bd2: #CFCFD6;
+  --t1: #18181B; --t2: #52525B; --t3: #6B6B76;
+  --ac: #0B5FD6; --ac-on: #FFFFFF;
+  --run: #1A7F37; --err: #CF222E; --warn: #9A6700; --info: #0969DA;
+  --ti-run: #E3F5E8; --ti-err: #FDECEC; --ti-warn: #FFF4D6; --ti-info: #E4EFFC; --ti-neu: #EFEFF1;
+  --hover: #EFEFF1; --sel: #E6EFFD; --press: #E4E4E7; --log: #FAFAFA;
+  --btn-bg: #18181B; --btn-fg: #FAFAFA;
+  --scrim: rgba(24, 24, 27, .32); --pop: 0 8px 24px rgba(24, 24, 27, .12);
+  --term-bg: var(--panel); --term-fg: var(--t1); --term-cursor: var(--t1); --term-sel: #B6D6FB;
+  --term-black: #24292F; --term-red: var(--err); --term-green: var(--run); --term-yellow: var(--warn);
+  --term-blue: var(--info); --term-magenta: #8250DF; --term-cyan: #1B7C83; --term-white: #6E7781;
+  --term-bright-black: #57606A; --term-bright-red: #A40E26; --term-bright-green: #116329; --term-bright-yellow: #7D4E00;
+  --term-bright-blue: #218BFF; --term-bright-magenta: #A475F9; --term-bright-cyan: #3192AA; --term-bright-white: #8C959F;
+  --lane-0: #0B5FD6; --lane-1: #1A7F37; --lane-2: #9A6700; --lane-3: #8250DF; --lane-4: #1B7C83; --lane-5: #BF3989;
+  --git-m: #895503; --git-a: #1A7F37; --git-d: #CF222E; --git-r: #0969DA;
+}
+
+:root {
+  --ui: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "D2Coding", "Malgun Gothic", monospace;
+  --term-font: "D2Coding", "JetBrains Mono", "Malgun Gothic", monospace;
+  /* Claude Code 의 "내가 입력한 말" 블록을 바꿔 그릴 배경색(Claude Code 의 어두운/밝은 테마별, 평소·마우스 올림) */
+  --cc-user-dark: #1B3F6E; --cc-user-dark-hover: #24528C; --cc-user-light: #D6E6FF; --cc-user-light-hover: #C2DAFF;
+  --card-sh: none;
+  --top: 44px; --side: 264px; --tabh: 40px; --row: 32px; --gap: 2px; --bot: 240px; --bth: 36px;
+  --pad: 16px; --r: 6px; --rc: 10px; --rm: 12px; --rt: 4px;
+  --fs: 13px; --fss: 12px; --doc: 15px; --doclh: 1.75; --docfont: var(--ui);
+  --h1: 28px; --h2: 21px; --docw: 760px; --logfs: 12.5px; --btnh: 32px;
+  --winbtn: 138px;
+}

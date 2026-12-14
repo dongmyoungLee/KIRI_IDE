@@ -1,0 +1,7 @@
+node_modules/
+out/
+dist/
+*.log
+
+# 힉스필드 원본 이미지(용량이 커서 저장소에 넣지 않는다)
+build/brand/*.png

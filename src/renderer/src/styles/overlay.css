@@ -1,0 +1,58 @@
+/* 겹침 화면(모달·메뉴·자동완성 목록) 공통 스타일. Reka UI 부품은 포털로 body 아래에 그려지므로 전역 클래스로 둔다. */
+.dlg-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 100; }
+.dlg {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 101; max-height: 92vh;
+  background: var(--float); border: 1px solid var(--bd2); border-radius: var(--rm); box-shadow: var(--pop);
+  display: flex; flex-direction: column; min-height: 0;
+}
+.dlg:focus { outline: none; }
+
+.menu {
+  min-width: 168px; padding: 4px; background: var(--float); border: 1px solid var(--bd2); border-radius: var(--r);
+  box-shadow: var(--pop); z-index: 120;
+}
+.menu-item {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: var(--rt);
+  font-size: var(--fs); color: var(--t1); cursor: pointer; user-select: none;
+}
+.menu-item[data-highlighted] { background: var(--hover); outline: none; }
+.menu-item:active { background: var(--press); }
+.menu-item.danger { color: var(--err); }
+.menu-item[data-disabled] { color: var(--t3); cursor: not-allowed; }
+.menu-sep { height: 1px; margin: 4px 0; background: var(--bd); }
+.menu-label { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; color: var(--t3); letter-spacing: .04em; user-select: none; }
+.menu-hint { padding: 4px 10px 6px; font-size: var(--fss); color: var(--t3); line-height: 1.5; user-select: none; }
+/* 하나만 고르는 항목: 왼쪽에 선택 표시 자리를 둔다 */
+.menu-item.radio { padding-left: 28px; position: relative; }
+.menu-radio-dot { position: absolute; left: 11px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--t1); }
+
+.suggest {
+  width: var(--reka-combobox-trigger-width); max-height: 240px; overflow: auto; padding: 4px;
+  background: var(--float); border: 1px solid var(--bd2); border-radius: var(--r); box-shadow: var(--pop); z-index: 130;
+}
+.suggest-item {
+  display: flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--rt);
+  font-family: var(--mono); font-size: 12px; color: var(--t1); cursor: pointer;
+}
+.suggest-item[data-highlighted] { background: var(--hover); }
+.suggest-item[data-state=checked] { font-weight: 600; }
+.suggest-empty { padding: 8px; font-size: 12px; color: var(--t3); line-height: 1.5; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.dlg-title { font-size: 17px; font-weight: 600; padding: 20px 24px 0; flex: none; }
+.dlg-title-icon { width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; }
+
+/* 새 터미널 메뉴의 종류 아이콘 */
+.term-menu .ticon { width: 15px; height: 15px; flex: none; margin-right: 8px; vertical-align: -3px; }
+
+/* 맨 아래 줄의 Claude 사용량 상세 */
+.usage-pop { width: 380px; padding: 12px 12px 6px; }
+.usage-pop-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600; color: var(--t1); }
+.usage-pop-head img { width: 16px; height: 16px; }
+.usage-pop-head span { font-weight: 400; color: var(--t3); font-size: var(--fss); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-pop-refresh { margin-left: auto; }
+.usage-pop .menu-sep { margin: 10px -12px 4px; }
