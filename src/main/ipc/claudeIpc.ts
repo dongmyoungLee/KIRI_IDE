@@ -6,7 +6,8 @@ import {
   CLAUDE_AUTH_CLIENT, planAccountSwitch, switchNote,
   type ClaudeAddResult, type ClaudeProbeResult, type ClaudeState, type ClaudeSwitchMode, type ClaudeSwitchPreview, type ClaudeSwitchResult
 } from '@shared/claudeAccount'
-import type { TerminalInfo } from '@shared/terminal'
+import { installCommand, installInput } from '@shared/claudeInstall'
+import { terminalEnv, type TerminalInfo } from '@shared/terminal'
 import type { SettingsStore } from '../settingsStore'
 import type { TerminalManager } from '../terminalManager'
 import type { ClaudeService } from '../claudeService'
@@ -126,7 +127,27 @@ export function registerClaudeIpc(
     return { state: claude.state(), note }
   })
 
+  handle(IPC.claudeCheckInstall, async (): Promise<ClaudeState> => {
+    await claude.checkInstall()
+    return claude.state()
+  })
+  /**
+   * 설치 터미널: 공식 설치 명령(테스트에서는 KIRI_CLAUDE_INSTALL_CMD)을 PowerShell 에서 실행하고, 끝나면 셸도 닫는다.
+   * 로그인 창과 같은 숨은 업체에 속하므로 탭 줄에는 나오지 않고, 화면의 설치 창이 이 터미널을 보여 준다.
+   */
+  handle(IPC.claudeInstallStart, (cols: number, rows: number): Promise<TerminalInfo> => {
+    const startup = installInput(installCommand(process.env))
+    if (startup === '') throw new Error('설치 명령이 비어 있습니다.')
+    const home = homedir()
+    return terminals.create({
+      client: CLAUDE_AUTH_CLIENT, kind: 'powershell', cwd: existsSync(home) ? home : process.cwd(), cols: Number(cols), rows: Number(rows),
+      defaultShell: 'powershell', claudeCommand: '', env: terminalEnv(process.env), startup
+    })
+  })
+
   claude.watch()
+  // 앱을 시작할 때 한 번 Claude Code 설치 여부와 버전을 확인한다
+  claude.checkInstall().catch((e: unknown) => console.error('Claude Code 설치 여부를 확인하지 못했습니다', e))
   // 앱을 시작할 때 한 번 로그인 상태를 읽는다(주기적으로 다시 읽지는 않는다)
   setTimeout(() => {
     claude.refresh(null).catch((e: unknown) => console.error('로그인 상태를 확인하지 못했습니다', e))

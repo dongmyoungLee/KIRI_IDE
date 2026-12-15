@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { CircleAlert, CircleCheck, CircleX, LoaderCircle, TriangleAlert } from 'lucide-vue-next'
 import { accountNameProblem, agoText, authSummary, type ClaudeAccountView } from '@shared/claudeAccount'
+import { NOT_INSTALLED_TEXT, NO_GIT_TEXT } from '@shared/claudeInstall'
 import { useClaude } from '@/stores/claude'
 import { useSettings } from '@/stores/settings'
 import { useSwitch } from '@/stores/switch'
@@ -23,21 +24,12 @@ const root = ref<HTMLElement | null>(null)
 const addError = ref('')
 const busy = ref(false)
 
-function nextAccountName(): string {
-  const used = new Set(claude.accounts.map((x) => x.name))
-  for (let n = claude.accounts.length + 1; ; n++) {
-    const name = `계정 ${n}`
-    if (!used.has(name)) return name
-  }
-}
-
 async function startAdd(): Promise<void> {
   if (busy.value) return
   busy.value = true
   addError.value = ''
   try {
-    const id = await claude.add(nextAccountName())
-    if (id !== null) claude.openLogin(id)
+    await claude.addAndLogin()
   } catch (e: unknown) {
     console.error('계정을 추가하지 못했습니다', e)
     addError.value = '계정을 추가하지 못했습니다.'
@@ -139,8 +131,19 @@ onMounted(() => {
   <div ref="root" class="cl" aria-label="Claude 계정">
     <div class="cl-head">
       <h2><img class="ci" :src="iconClaude" alt="" aria-hidden="true" />Claude 계정</h2>
-      <button class="btn" type="button" :disabled="busy" @click="startAdd">계정 추가</button>
+      <button v-if="claude.missing" class="btn pri" type="button" data-act="install" @click="claude.openInstall()">Claude Code 설치</button>
+      <button v-else class="btn" type="button" :disabled="busy" @click="startAdd">계정 추가</button>
     </div>
+
+    <div v-if="claude.missing" class="band warn inst" role="alert" data-install="missing">
+      <TriangleAlert :size="14" aria-hidden="true" />
+      <div class="inst-tx">
+        <span>{{ NOT_INSTALLED_TEXT }} 설치한 뒤에 계정을 추가하고 로그인할 수 있습니다.</span>
+        <span v-if="claude.state.install.gitMissing" class="inst-sub">{{ NO_GIT_TEXT }}</span>
+      </div>
+      <button class="btn" type="button" :disabled="claude.state.install.checking" @click="claude.checkInstall()">재확인</button>
+    </div>
+    <p v-else-if="claude.state.install.version" class="ver">Claude Code {{ claude.state.install.version }}</p>
 
     <p v-if="claude.state.envOverrides.length > 0" class="band warn" role="alert">
       <TriangleAlert :size="14" aria-hidden="true" />
@@ -157,7 +160,7 @@ onMounted(() => {
 
     <p v-if="addError" class="msg err" role="alert">{{ addError }}</p>
 
-    <p v-if="claude.accounts.length === 0" class="note">연결된 계정이 없습니다. "계정 추가"를 누르면 브라우저에서 로그인합니다.</p>
+    <p v-if="claude.accounts.length === 0 && !claude.missing" class="note">연결된 계정이 없습니다. "계정 추가"를 누르면 브라우저에서 로그인합니다.</p>
     <ul class="cards">
       <li v-for="a in claude.accounts" :key="a.id" class="card" :class="{ on: a.id === claude.state.active }" :data-account="a.id">
         <div class="top">
@@ -261,6 +264,9 @@ onMounted(() => {
 .band.err { background: var(--ti-err); color: var(--err); }
 .band .btn { height: 26px; padding: 0 12px; margin-left: auto; flex: none; }
 .notes { list-style: none; flex-direction: column; }
+.inst-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inst-sub { color: var(--t2); }
+.ver { color: var(--t3); font-size: var(--fss); margin-bottom: 8px; user-select: text; }
 .notes li:last-child { align-self: flex-end; }
 
 .add { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--bd2); border-radius: var(--rc); }

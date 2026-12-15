@@ -119,6 +119,8 @@ export const IPC = {
   claudeSwitch: 'claude:switch',
   claudeOpenFolder: 'claude:openFolder',
   claudeProbeUsage: 'claude:probeUsage',
+  claudeCheckInstall: 'claude:checkInstall',
+  claudeInstallStart: 'claude:installStart',
   claudeChanged: 'claude:changed'
 } as const
 

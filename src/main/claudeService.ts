@@ -10,6 +10,7 @@ import {
   replaceUsage, statusLineCommand, toStored, usageIsOld, usageProbeArgs, usageRecord,
   type AuthLaunch, type ClaudeAccount, type ClaudeAddResult, type ClaudeAuth, type ClaudeState, type ClaudeUsage, type RateLimitEvent, type UsageUpdate
 } from '@shared/claudeAccount'
+import { EMPTY_INSTALL, parseVersion, type ClaudeInstall } from '@shared/claudeInstall'
 import { terminalEnv, type ShellKind } from '@shared/terminal'
 import { splitCommand } from '@shared/todo'
 import type { SettingsStore } from './settingsStore'
@@ -17,8 +18,11 @@ import { claudeBaseDir, prepareAccountHome, readStatusLineCommand, sessionExists
 import { detectCommand } from './todoExec'
 import { killTree } from './processTree'
 import { runUsageProbe, type ProbeHandle, type ProbeRun } from './claudeProbe'
+import { gitPresent, locateIn, prependPath, type ClaudeLocation } from './claudeInstall'
 
 const STATUS_TIMEOUT_MS = 15000
+/** `claude --version` 을 기다리는 시간 */
+const VERSION_TIMEOUT_MS = 8000
 /** 사용량 확인 실행을 돌리는 빈 폴더(사용량 폴더 아래). 사용자의 프로젝트 폴더에서 돌리지 않는다 */
 const PROBE_DIR_NAME = 'probe'
 /** 상태 표시줄 스크립트가 쓰는 파일의 접미사: {계정 id}.statusline.json */
@@ -90,6 +94,12 @@ export interface ClaudeServiceOptions {
   autoProbe?: boolean
   probeTimeoutMs?: number
   probeMinIntervalMs?: number
+  /** Claude 실행 명령어의 실행 파일을 찾는 방법(PATH, 없으면 네이티브 설치 폴더). 기본: 앱의 환경에서 찾는다 */
+  locate?: (command: string) => ClaudeLocation
+  /** 네이티브 설치 폴더를 앱의 PATH 앞에 덧붙인다. 바꿨으면 true. 기본: env 를 주지 않았을 때만 process.env 를 고친다 */
+  addToPath?: (dir: string) => boolean
+  /** Git for Windows 가 있는지 */
+  hasGit?: () => boolean
 }
 
 /** Claude 탭·할 일·계정 명령을 띄울 때 쓸 것 */
@@ -123,6 +133,12 @@ export class ClaudeService {
   /** 사용량 수집에 쓸 설정 파일을 준비한 결과(한 번만 한다) */
   private usageSetup: { settingsFile: string; note: string } | null = null
   private queue: Promise<void> = Promise.resolve()
+  /** Claude Code 설치 여부(파일만 본 결과 + 버전) */
+  private install: ClaudeInstall = { ...EMPTY_INSTALL }
+  private installCheck: Promise<ClaudeInstall> | null = null
+  private readonly locate: (command: string) => ClaudeLocation
+  private readonly addToPath: (dir: string) => boolean
+  private readonly hasGit: () => boolean
   private readonly env: () => Record<string, string | undefined>
   private readonly detect: (name: string) => string
   private readonly now: () => number
@@ -132,6 +148,11 @@ export class ClaudeService {
     this.env = opt.env ?? (() => process.env)
     this.detect = opt.detect ?? detectCommand
     this.now = opt.now ?? (() => Date.now())
+    this.locate = opt.locate ?? ((command) => locateIn(this.env(), command))
+    // 환경을 따로 받았으면(테스트) 앱의 process.env 는 건드리지 않는다
+    this.addToPath = opt.addToPath ?? (opt.env ? () => false : (dir) => prependPath(process.env, dir))
+    this.hasGit = opt.hasGit ?? (() => gitPresent(this.env(), opt.store.load().tools.git))
+    this.relocate()
     this.loadLimits()
     this.loadUsage()
     this.ingestStatusline()
@@ -176,6 +197,7 @@ export class ClaudeService {
       active: this.active().id,
       envOverrides: authOverrides(this.env()),
       collectUsage: collect,
+      install: { ...this.install },
       usageNote: !collect ? '' : hasOwnSettings(s.terminal.claudeCommand)
         ? 'Claude 실행 명령어에 --settings 가 있어 사용량을 수집하지 않습니다.'
         : this.setupUsage().note
@@ -244,6 +266,66 @@ export class ClaudeService {
     return target
   }
 
+  // ───────── 설치 여부 ─────────
+
+  /**
+   * Claude Code 실행 파일이 있는지 파일만 보고 다시 정한다(실행하지 않아 싸다). 바뀌었으면 true.
+   * PATH 에는 없고 네이티브 설치 폴더(%USERPROFILE%\.local\bin)에만 있으면 그 폴더를 앱의 PATH 앞에 덧붙인다:
+   * 그 뒤로 띄우는 터미널·계정 명령·사용량 확인·할 일이 앱을 다시 켜지 않아도 claude 를 찾는다.
+   */
+  relocate(): boolean {
+    const prev = this.install
+    let next: ClaudeInstall
+    try {
+      const found = this.locate(this.opt.store.load().terminal.claudeCommand)
+      const added = found.addDir !== '' && this.addToPath(found.addDir)
+      next = {
+        installed: found.path !== '', path: found.path, version: found.path === prev.path ? prev.version : '',
+        addedToPath: prev.addedToPath || added, gitMissing: !this.hasGit(), checking: prev.checking, checkedAt: this.now()
+      }
+    } catch (e: unknown) {
+      console.error('Claude Code 설치 여부를 확인하지 못했습니다', e)
+      next = { ...prev, installed: false, path: '', version: '', checkedAt: this.now() }
+    }
+    this.install = next
+    return prev.installed !== next.installed || prev.path !== next.path || prev.gitMissing !== next.gitMissing
+  }
+
+  /** 설치 여부를 다시 확인하고, 있으면 `claude --version` 을 한 번 읽는다(앱 시작, 화면의 재확인, 설치 터미널이 끝났을 때). 겹쳐 부르면 한 번만 한다 */
+  checkInstall(): Promise<ClaudeInstall> {
+    if (this.installCheck) return this.installCheck
+    this.install = { ...this.install, checking: true }
+    this.emit()
+    const job = (async (): Promise<ClaudeInstall> => {
+      this.relocate()
+      if (this.install.installed) {
+        try {
+          const command = this.opt.store.load().terminal.claudeCommand
+          const launch = planAuthLaunch(command, ['--version'], this.install.path)
+          if (!('error' in launch)) {
+            const r = await runClaudeCommand(launch, terminalEnv(this.env()), VERSION_TIMEOUT_MS)
+            this.install = { ...this.install, version: r.code === 0 ? parseVersion(r.stdout) : '' }
+          }
+        } catch (e: unknown) {
+          console.error('Claude Code 버전을 읽지 못했습니다', e)
+        }
+      }
+      return this.install
+    })()
+    this.installCheck = job
+      .catch((e: unknown) => {
+        console.error('Claude Code 설치 여부를 확인하지 못했습니다', e)
+        return this.install
+      })
+      .then(() => {
+        this.install = { ...this.install, checking: false }
+        this.installCheck = null
+        this.emit()
+        return { ...this.install }
+      })
+    return this.installCheck
+  }
+
   // ───────── 실행 환경 ─────────
 
   /** 그 계정으로 실행할 때의 환경 */
@@ -267,11 +349,21 @@ export class ClaudeService {
   private authLaunch(args: readonly string[]): AuthLaunch {
     const command = this.opt.store.load().terminal.claudeCommand
     const first = splitCommand(command)[0] ?? ''
-    const exe = this.detect(first)
+    let exe = this.detect(first)
+    // 앱이 뜬 뒤에 (다른 창에서) 설치했을 수 있다: 파일을 다시 보고(네이티브 설치 폴더면 PATH 에 덧붙인다) 한 번 더 찾는다
+    if (exe === '' && this.relocate()) {
+      this.emit()
+      exe = this.detect(first)
+    }
     const launch = planAuthLaunch(command, args, exe)
     if ('error' in launch) throw new Error(launch.error)
     // 셸은 없는 명령에도 종료 코드 1 을 내므로("로그인 안 됨"과 구분되지 않는다) 실행 파일이 없으면 여기서 멈춘다
-    if (exe === '') throw new Error(`"${first}" 실행 파일을 PATH 에서 찾지 못했습니다. 설정의 "Claude 실행 명령어"를 확인해 주세요.`)
+    if (exe === '') {
+      // 기본 명령(claude)인데 어디에도 없으면 설치되지 않은 것이다. 직접 바꾼 명령이면 설정을 확인하라고 한다
+      throw new Error(!this.install.installed && first.toLowerCase() === 'claude'
+        ? 'Claude Code 가 설치되어 있지 않습니다. "Claude Code 설치"를 눌러 설치해 주세요.'
+        : `"${first}" 실행 파일을 PATH 에서 찾지 못했습니다. 설정의 "Claude 실행 명령어"를 확인해 주세요.`)
+    }
     return launch
   }
 

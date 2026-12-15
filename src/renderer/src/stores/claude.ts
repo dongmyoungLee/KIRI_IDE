@@ -5,6 +5,7 @@ import {
   pillText,
   type ClaudeAccountView, type ClaudeState, type ClaudeSwitchMode, type ClaudeSwitchPreview
 } from '@shared/claudeAccount'
+import { EMPTY_INSTALL, afterInstallStep } from '@shared/claudeInstall'
 
 /** 남은 시간·"n분 전" 문구를 다시 그리는 간격 */
 const TICK_MS = 30000
@@ -13,7 +14,7 @@ const HINT_MS = 5000
 
 /** Claude 계정. 목록·로그인 상태·사용량은 메인이 갖고 있고 화면은 따라간다. */
 export const useClaude = defineStore('claude', () => {
-  const state = ref<ClaudeState>({ accounts: [], active: 'default', envOverrides: [], collectUsage: true, usageNote: '' })
+  const state = ref<ClaudeState>({ accounts: [], active: 'default', envOverrides: [], collectUsage: true, usageNote: '', install: { ...EMPTY_INSTALL } })
   const loaded = ref(false)
   const error = ref('')
   /** 계정을 추가한 뒤 알릴 것(대화 기록을 공유하지 못함 등) */
@@ -39,8 +40,15 @@ export const useClaude = defineStore('claude', () => {
   const active = computed<ClaudeAccountView | null>(() => state.value.accounts.find((a) => a.id === state.value.active) ?? state.value.accounts[0] ?? null)
   /** 현재 계정이 화면에 안 보이는 기본 계정인지(= 쓸 수 있는 계정이 아직 없음) */
   const activeHidden = computed(() => active.value !== null && !accounts.value.some((a) => a.id === active.value?.id))
+  /** Claude Code 가 없다고 확인됐는지(아직 확인 전이면 false) */
+  const missing = computed(() => loaded.value && state.value.install.checkedAt !== null && !state.value.install.installed)
   /** 상단 알약: "기본 · 5h 42% · 주 18%" */
-  const pill = computed(() => (activeHidden.value ? '계정 없음' : active.value ? pillText(active.value.name, active.value.usage, now.value) : ''))
+  const pill = computed(() => {
+    if (missing.value) return 'Claude Code 없음'
+    return activeHidden.value ? '계정 없음' : active.value ? pillText(active.value.name, active.value.usage, now.value) : ''
+  })
+  /** Claude Code 설치 창을 띄울지 */
+  const installOpen = ref(false)
 
   let started = false
 
@@ -137,6 +145,46 @@ export const useClaude = defineStore('claude', () => {
     }
   }
 
+  function nextAccountName(): string {
+    const used = new Set(accounts.value.map((x) => x.name))
+    for (let n = accounts.value.length + 1; ; n++) {
+      const name = `계정 ${n}`
+      if (!used.has(name)) return name
+    }
+  }
+
+  /** 계정 추가: 이름을 묻지 않고 계정을 만든 뒤 바로 로그인 창을 띄운다(이름은 나중에 바꿀 수 있다). 만들었으면 true */
+  async function addAndLogin(): Promise<boolean> {
+    const id = await add(nextAccountName())
+    if (id === null) return false
+    openLogin(id)
+    return true
+  }
+
+  function openInstall(): void {
+    installOpen.value = true
+  }
+
+  function closeInstall(): void {
+    installOpen.value = false
+  }
+
+  /** Claude Code 설치 여부를 다시 확인한다 */
+  function checkInstall(): Promise<boolean> {
+    return call(() => window.api.claudeCheckInstall())
+  }
+
+  /**
+   * 설치를 마친 뒤 바로 로그인으로 이어 간다: 로그인 상태를 읽고,
+   * 계정이 없으면 계정 추가와 같은 흐름을, 현재 계정이 로그인돼 있지 않으면 그 계정의 로그인 창을 띄운다.
+   */
+  async function continueAfterInstall(): Promise<void> {
+    await refresh(null)
+    const step = afterInstallStep({ visible: accounts.value, active: state.value.active })
+    if (step.kind === 'add') await addAndLogin()
+    else if (step.kind === 'login') openLogin(step.id, accounts.value.find((a) => a.id === step.id)?.auth?.email ?? '')
+  }
+
   function openLogin(id: string, email = ''): void {
     switchDialog.value = null
     login.value = { id, email }
@@ -198,7 +246,8 @@ export const useClaude = defineStore('claude', () => {
   }
 
   return {
-    state, loaded, error, notes, now, login, switchDialog, switching, focusTick, usageHint, accounts, active, activeHidden, pill,
-    init, add, rename, remove, refresh, probe, logout, openFolder, openLogin, closeLogin, requestSwitch, doSwitch, closeSwitchDialog, focusSettings, clearError
+    state, loaded, error, notes, now, login, switchDialog, switching, focusTick, usageHint, accounts, active, activeHidden, pill, missing, installOpen,
+    init, add, addAndLogin, rename, remove, refresh, probe, logout, openFolder, openLogin, closeLogin, requestSwitch, doSwitch, closeSwitchDialog, focusSettings, clearError,
+    openInstall, closeInstall, checkInstall, continueAfterInstall
   }
 })

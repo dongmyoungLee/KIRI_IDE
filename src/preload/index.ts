@@ -176,6 +176,8 @@ const api: Api = {
   claudeSwitch: (id, mode) => ipcRenderer.invoke(IPC.claudeSwitch, id, mode),
   claudeOpenFolder: (id) => ipcRenderer.invoke(IPC.claudeOpenFolder, id),
   claudeProbeUsage: (id) => ipcRenderer.invoke(IPC.claudeProbeUsage, id),
+  claudeCheckInstall: () => ipcRenderer.invoke(IPC.claudeCheckInstall),
+  claudeInstallStart: (cols, rows) => ipcRenderer.invoke(IPC.claudeInstallStart, cols, rows),
   onClaudeChanged: (cb) => {
     const listener = (_e: IpcRendererEvent, state: ClaudeState): void => cb(state)
     ipcRenderer.on(IPC.claudeChanged, listener)

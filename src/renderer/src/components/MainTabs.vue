@@ -197,6 +197,11 @@ function branchMismatch(): Promise<string> {
 
 async function openTerminal(kind: TerminalKind, force = false): Promise<void> {
   if (clients.selected === '') return
+  // Claude Code 가 없으면 동작하지 않는 탭을 열지 않고 설치 창을 띄운다
+  if (kind === 'claude' && claude.missing) {
+    claude.openInstall()
+    return
+  }
   const client = clients.selected
   if (!force) {
     const text = await branchMismatch()

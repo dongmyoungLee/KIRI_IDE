@@ -1,6 +1,7 @@
 import { addDirsFor, claudeCommandLine, quoteShellPath, type ShellKind, type TerminalInfo } from './terminal'
 import { hasOption, splitCommand } from './todo'
 import { CONTEXT_FILE_OPTION, SYSTEM_PROMPT_OPTIONS } from './claudeContext'
+import type { ClaudeInstall } from './claudeInstall'
 
 /**
  * Claude 계정. 앱은 로그인 화면을 만들지 않고 자격 증명도 다루지 않는다.
@@ -1073,6 +1074,8 @@ export interface ClaudeState {
   collectUsage: boolean
   /** 사용량을 수집할 수 없는 이유(명령어에 --settings 가 있음 등). 없으면 '' */
   usageNote: string
+  /** Claude Code 설치 여부 */
+  install: ClaudeInstall
 }
 
 export type ClaudeSwitchMode = 'reopen' | 'keep'
@@ -1131,6 +1134,10 @@ export interface ClaudeApi {
   claudeOpenFolder(id: string): Promise<void>
   /** 그 계정의 사용량을 지금 확인한다(화면 없는 실행 한 번). 최소 간격 안이면 실행하지 않고 note 에 이유를 담는다 */
   claudeProbeUsage(id: string): Promise<ClaudeProbeResult>
+  /** Claude Code 설치 여부를 다시 확인한다(있으면 버전도 읽는다) */
+  claudeCheckInstall(): Promise<ClaudeState>
+  /** 공식 설치 명령을 실행하는 터미널(PowerShell)을 띄운다. 명령이 끝나면 셸도 끝난다. 닫을 때는 closeTerminal */
+  claudeInstallStart(cols: number, rows: number): Promise<TerminalInfo>
   onClaudeChanged(cb: (state: ClaudeState) => void): () => void
 }
 

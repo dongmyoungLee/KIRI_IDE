@@ -25,6 +25,7 @@ import { useTodos } from '@/stores/todos'
 import { useClaude } from '@/stores/claude'
 import { useDumps } from '@/stores/dumps'
 import ClaudeLoginDialog from '@/components/ClaudeLoginDialog.vue'
+import ClaudeInstallDialog from '@/components/ClaudeInstallDialog.vue'
 import StatusLine from '@/components/StatusLine.vue'
 import ClaudeSwitchDialog from '@/components/ClaudeSwitchDialog.vue'
 
@@ -210,6 +211,7 @@ watchEffect(() => { document.documentElement.dataset.theme = settings.resolvedTh
       @close="todos.closeRunDialog()"
     />
     <ClaudeSwitchDialog v-if="claude.switchDialog" :key="claude.switchDialog.target" :preview="claude.switchDialog" />
+    <ClaudeInstallDialog v-if="claude.installOpen" />
     <ClaudeLoginDialog v-if="claude.login" :id="claude.login.id" :key="claude.login.id" :email="claude.login.email" />
     <ClientPalette v-if="paletteOpen" @close="paletteOpen = false" />
     <SwitchDialog

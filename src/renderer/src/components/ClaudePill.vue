@@ -15,6 +15,7 @@ const sw = useSwitch()
 /** 알약의 색 단계: 현재 계정의 5시간·주간·Fable 사용률 가운데 가장 높은 단계(없거나 옛 값이면 평소 색) */
 const level = computed<UsageLevel>(() => {
   const a = claude.active
+  if (claude.missing) return 'warn'
   if (!a) return 'ok'
   if (limitActive(a.limitAt, a.usage, claude.now)) return 'err'
   return pillLevel(a.usage, claude.now)
@@ -22,6 +23,7 @@ const level = computed<UsageLevel>(() => {
 
 const title = computed(() => {
   const a = claude.active
+  if (claude.missing) return 'Claude Code 가 설치되어 있지 않습니다. 눌러서 설치하세요.'
   if (!a || claude.activeHidden) return 'Claude 계정이 없습니다. 눌러서 계정을 추가하세요.'
   const lines = [`Claude 계정: ${a.name}`]
   for (const b of usageBars(a.usage, claude.now)) lines.push(b.stale ? `${b.label} ${b.text}` : `${b.label} ${b.pct}%${b.text === '' ? '' : ` · ${b.text}`}`)
@@ -54,8 +56,12 @@ function manage(): void {
     <DropdownMenuPortal>
       <DropdownMenuContent class="menu acct-menu" align="end" :side-offset="6" @close-auto-focus.prevent>
         <DropdownMenuLabel class="menu-label acct-menu-label"><img :src="iconClaude" alt="" aria-hidden="true" />Claude 계정</DropdownMenuLabel>
+        <template v-if="claude.missing">
+          <p class="menu-hint">Claude Code 가 설치되어 있지 않습니다.</p>
+          <DropdownMenuItem class="menu-item" data-act="install" @select="claude.openInstall()">Claude Code 설치</DropdownMenuItem>
+        </template>
         <DropdownMenuItem
-          v-for="a in claude.accounts"
+          v-for="a in (claude.missing ? [] : claude.accounts)"
           :key="a.id"
           class="menu-item radio"
           :disabled="a.id !== claude.state.active && (lock !== '' || claude.switching)"

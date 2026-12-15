@@ -141,6 +141,8 @@ export function registerIpc(
     if (next.dataDir !== prevDataDir && next.dataDir.trim() !== '') void clients.dumps.migrate()
     clients.syncWatch()
     todos.syncLocation()
+    // Claude 실행 명령어가 바뀌었을 수 있다: 실행 파일이 있는지 파일만 다시 본다
+    claude.relocate()
     claude.emit()
     return toPublic(next)
   })
