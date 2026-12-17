@@ -24,8 +24,10 @@ const props = defineProps<{
   now: number
   /** 백엔드 카드만: DB 비밀번호 저장 여부와 넘길 환경 변수 이름. 없으면 그 줄을 보이지 않는다 */
   dbPassword?: { saved: boolean; envName: string } | null
+  /** "로그 확인" 버튼을 보일지(로그는 현재 업체의 서버 것만 있다) */
+  canShowLogs?: boolean
 }>()
-const emit = defineEmits<{ start: []; stop: []; open: []; build: []; stopBuild: []; openBuildFolder: [] }>()
+const emit = defineEmits<{ start: []; stop: []; open: []; build: []; stopBuild: []; openBuildFolder: []; logs: [] }>()
 
 // ── 시작 중: 무엇을 기다리는지와 경과 시간(1초마다) ──
 const clock = ref(Date.now())
@@ -136,6 +138,7 @@ const mismatch = computed(() => props.actualBranch !== null && props.actualBranc
       <button v-else class="btn" type="button" :disabled="busy" @click="emit('start')">시작</button>
       <button v-if="building" class="btn" type="button" @click="emit('stopBuild')">빌드 중지</button>
       <button v-else class="btn" type="button" :disabled="cannotBuild !== ''" :title="cannotBuild" @click="emit('build')">빌드</button>
+      <button v-if="canShowLogs" class="btn" type="button" title="아래 로그 패널에서 이 서버의 전체 로그를 봅니다" @click="emit('logs')">로그 확인</button>
       <button class="btn ghost" type="button" :disabled="!canOpen" @click="emit('open')">브라우저로 열기</button>
     </div>
   </section>

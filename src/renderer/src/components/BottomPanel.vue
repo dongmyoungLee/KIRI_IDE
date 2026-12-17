@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { statusLabel, statusShape, type ServiceId } from '@shared/server'
 import StatusDot from './StatusDot.vue'
 import LogView from './LogView.vue'
 import { useServers } from '@/stores/servers'
-
-type LogTab = 'fe' | 'be'
+import { logTab as active, type LogTab } from '@/logPanel'
 
 const TABS: { id: LogTab; label: string }[] = [
   { id: 'fe', label: 'FE 로그' },
@@ -13,7 +12,6 @@ const TABS: { id: LogTab; label: string }[] = [
 ]
 // 터미널은 위쪽 탭 줄의 + 버튼에서 연다(여기에는 서버 로그만 둔다)
 const SERVICE: Record<LogTab, ServiceId> = { fe: 'frontend', be: 'backend' }
-const active = ref<LogTab>('fe')
 
 const servers = useServers()
 const service = computed<ServiceId>(() => SERVICE[active.value])

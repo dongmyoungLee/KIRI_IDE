@@ -17,6 +17,7 @@ import { useSettings } from '@/stores/settings'
 import { useSwitch } from '@/stores/switch'
 import { useDumps } from '@/stores/dumps'
 import { importBandText, importRatio } from '@shared/dumpImport'
+import { showLog } from '@/logPanel'
 
 const props = defineProps<{ visible: boolean }>()
 
@@ -343,6 +344,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
           @build="builds.build(client.name, id)"
           @stop-build="builds.stop(id)"
           @open-build-folder="builds.openFolder(id)"
+          :can-show-logs="isCurrent"
+          @logs="showLog(id)"
         />
         <p v-else class="absent">이 업체는 {{ serviceLabel(id) }}를 사용하지 않습니다.</p>
       </template>

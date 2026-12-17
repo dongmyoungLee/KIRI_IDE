@@ -28,6 +28,7 @@ import ClaudeLoginDialog from '@/components/ClaudeLoginDialog.vue'
 import ClaudeInstallDialog from '@/components/ClaudeInstallDialog.vue'
 import StatusLine from '@/components/StatusLine.vue'
 import ClaudeSwitchDialog from '@/components/ClaudeSwitchDialog.vue'
+import { logRevealCount } from '@/logPanel'
 
 const SIDEBAR_RANGE = { min: 200, max: 420 }
 const BOTTOM_RANGE = { min: 120, max: 560 }
@@ -141,6 +142,11 @@ function openPalette(): void {
 watch(() => clients.selected, () => { showSettings.value = false })
 // 전환이 끝나면 설정 화면을 닫고 대상 업체의 화면을 보여 준다
 watch(() => sw.doneTick, () => { showSettings.value = false })
+
+// 현황 카드의 "로그 확인": 하단 패널이 접혀 있으면 펼친다
+watch(logRevealCount, () => {
+  if (bottomCollapsed.value) toggleBottom()
+})
 
 function toggleBottom(): void {
   void settings.update({ layout: { bottomCollapsed: !bottomCollapsed.value } })
