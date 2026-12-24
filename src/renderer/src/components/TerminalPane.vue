@@ -122,14 +122,21 @@ function copySelection(): void {
  */
 async function pasteImage(): Promise<void> {
   try {
-    const file = await window.api.saveClipboardImage()
-    if (file === '' || !term || props.info.state !== 'running') return
+    const image = await window.api.saveClipboardImage()
+    if (!image || !term || props.info.state !== 'running') return
+    const file = image.path
+    pasted.value = [...pasted.value, { path: file, url: image.dataUrl }]
     // 경로에 빈칸이 있을 때만 따옴표로 감싼다. 뒤에 빈칸을 하나 붙여 이어서 글을 쓰기 쉽게 한다
     term.paste(/\s/.test(file) ? `"${file}" ` : `${file} `)
   } catch (e: unknown) {
     console.error('이미지를 붙여넣지 못했습니다', e)
   }
 }
+
+/** 붙여 넣은 이미지의 미리보기(터미널 아래쪽 띠). 메시지를 보내면(Enter) 비운다 */
+const pasted = ref<{ path: string; url: string }[]>([])
+/** 크게 보고 있는 미리보기. 없으면 null */
+const viewing = ref<{ path: string; url: string } | null>(null)
 
 /** 우클릭 붙여넣기: 글이 있으면 글, 없으면 이미지. 키(Ctrl+V, Shift+Insert)는 브라우저의 붙여넣기를 쓴다(onPaste). */
 async function paste(): Promise<void> {
@@ -170,6 +177,11 @@ function onKey(e: KeyboardEvent): boolean {
       zoom(z)
     }
     return false
+  }
+  // Enter(보내기): 붙여 넣은 이미지 미리보기를 비운다
+  if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && pasted.value.length > 0) {
+    pasted.value = []
+    viewing.value = null
   }
   // Shift+Enter: 줄바꿈(Claude Code 입력창). 터미널은 Shift+Enter 와 Enter 를 구분해 보내지 못하므로 ESC+Enter 를 대신 보낸다.
   if ((e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -365,6 +377,16 @@ onBeforeUnmount(() => {
   <div class="term-pane">
     <div class="term-wrap" @contextmenu.prevent="paste" @paste.capture="onPaste" @wheel.capture="onWheel">
       <div ref="host" class="term-host"></div>
+      <div v-if="pasted.length > 0" class="pasted" aria-label="붙여 넣은 이미지">
+        <button v-for="(p, i) in pasted" :key="p.path" class="pasted-img" type="button" :title="`${p.path} (눌러서 크게 보기)`" @click="viewing = p">
+          <img :src="p.url" :alt="`붙여 넣은 이미지 ${i + 1}`" />
+          <span class="pasted-n">{{ i + 1 }}</span>
+        </button>
+        <button class="pasted-x" type="button" title="미리보기 닫기(이미지는 그대로 Claude 에 전달됩니다)" aria-label="미리보기 닫기" @click="pasted = []">×</button>
+      </div>
+      <div v-if="viewing" class="pasted-view" role="dialog" aria-label="이미지 크게 보기" @click="viewing = null">
+        <img :src="viewing.url" alt="붙여 넣은 이미지" />
+      </div>
     </div>
     <div v-if="info.state === 'waiting' && !plain" class="term-ended" role="status">
       <span v-if="waking">이전 대화를 이어 여는 중</span>
@@ -402,4 +424,17 @@ onBeforeUnmount(() => {
 }
 .term-ended .btn { height: 26px; padding: 0 12px; }
 .term-ended .warn { color: var(--warn); user-select: text; }
+/* 붙여 넣은 이미지 미리보기: 터미널 오른쪽 아래에 띄운다 */
+.pasted {
+  position: absolute; right: 16px; bottom: 12px; z-index: 5; display: flex; align-items: flex-start; gap: 6px;
+  padding: 6px; border: 1px solid var(--bd); border-radius: 8px; background: var(--app); box-shadow: var(--card-sh);
+}
+.pasted-img { position: relative; padding: 0; border: 1px solid var(--bd); border-radius: 6px; overflow: hidden; cursor: zoom-in; background: var(--term-bg); }
+.pasted-img img { display: block; height: 72px; max-width: 160px; object-fit: contain; }
+.pasted-img:hover { border-color: var(--ac); }
+.pasted-n { position: absolute; left: 3px; top: 3px; min-width: 16px; padding: 0 4px; border-radius: 4px; background: var(--scrim); color: var(--t1); font-size: 11px; line-height: 16px; text-align: center; }
+.pasted-x { width: 20px; height: 20px; border-radius: 4px; color: var(--t2); line-height: 1; }
+.pasted-x:hover { background: var(--hover); color: var(--t1); }
+.pasted-view { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 24px; background: var(--scrim); cursor: zoom-out; }
+.pasted-view img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: var(--card-sh); }
 </style>

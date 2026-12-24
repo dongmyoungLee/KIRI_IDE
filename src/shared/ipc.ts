@@ -11,6 +11,12 @@ import type { TodoApi } from './todo'
 import type { ClaudeApi } from './claudeAccount'
 import type { KillResult, LaunchPlan, TerminalChunk, TerminalInfo, TerminalKind, TerminalReplay, TerminalWhere } from './terminal'
 
+/** 터미널에 붙여 넣은 이미지: 저장한 파일 경로와 미리보기용 data URL */
+export interface PastedImage {
+  path: string
+  dataUrl: string
+}
+
 export const IPC = {
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
@@ -225,8 +231,8 @@ export interface Api extends GitApi, FilesApi, TodoApi, ClaudeApi {
   /** Windows 빌드 번호(예: 22631). 알 수 없으면 0. xterm 이 ConPTY 의 줄바꿈 방식에 맞추는 데 쓴다. */
   osBuild: number
   writeClipboard(text: string): Promise<void>
-  /** 클립보드의 이미지를 임시 PNG 로 저장하고 경로를 돌려준다. 이미지가 없으면 '' */
-  saveClipboardImage(): Promise<string>
+  /** 클립보드의 이미지를 임시 파일로 저장하고 경로와 미리보기를 돌려준다. 이미지가 없으면 null */
+  saveClipboardImage(): Promise<PastedImage | null>
   /** 활성 업체, DB 에 넣은 덤프, 지난 실행에서 중단된 전환 */
   switchStatus(): Promise<SwitchStatus>
   /** 진행 중이거나 마지막으로 끝난 전환. 없으면 null */

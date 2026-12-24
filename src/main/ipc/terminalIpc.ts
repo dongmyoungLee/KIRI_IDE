@@ -1,7 +1,7 @@
 import { app, clipboard } from 'electron'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import { IPC } from '@shared/ipc'
+import { IPC, type PastedImage } from '@shared/ipc'
 import {
   TERMINAL_KINDS, TERMINAL_WHERES, launchProblemText, launchWhere, planLaunch,
   type KillResult, type LaunchPlan, type TerminalInfo, type TerminalKind, type TerminalReplay, type TerminalWhere
@@ -96,5 +96,5 @@ export function registerTerminalIpc(
 
   handle(IPC.clipboardRead, (): Promise<string> => clipboard.readText())
   handle(IPC.clipboardWrite, (text: string): Promise<void> => clipboard.writeText(String(text)))
-  handle(IPC.clipboardSaveImage, (): Promise<string> => saveClipboardImage(join(app.getPath('temp'), 'kiri-ide-paste')))
+  handle(IPC.clipboardSaveImage, (): Promise<PastedImage | null> => saveClipboardImage(join(app.getPath('temp'), 'kiri-ide-paste')))
 }
