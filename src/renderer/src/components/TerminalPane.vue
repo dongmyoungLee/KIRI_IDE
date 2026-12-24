@@ -116,14 +116,41 @@ function copySelection(): void {
   window.api.writeClipboard(text).catch((e: unknown) => console.error('복사하지 못했습니다', e))
 }
 
-/** 우클릭 붙여넣기. 키(Ctrl+V, Shift+Insert)는 브라우저의 붙여넣기를 그대로 쓴다. */
+/**
+ * 클립보드의 이미지를 임시 PNG 로 저장하고 그 경로를 붙여 넣는다(터미널에는 글만 들어가므로).
+ * Claude Code 는 붙여 넣은 이미지 경로를 이미지로 받아들인다. 이미지가 없으면 아무것도 하지 않는다.
+ */
+async function pasteImage(): Promise<void> {
+  try {
+    const file = await window.api.saveClipboardImage()
+    if (file === '' || !term || props.info.state !== 'running') return
+    // 경로에 빈칸이 있을 때만 따옴표로 감싼다. 뒤에 빈칸을 하나 붙여 이어서 글을 쓰기 쉽게 한다
+    term.paste(/\s/.test(file) ? `"${file}" ` : `${file} `)
+  } catch (e: unknown) {
+    console.error('이미지를 붙여넣지 못했습니다', e)
+  }
+}
+
+/** 우클릭 붙여넣기: 글이 있으면 글, 없으면 이미지. 키(Ctrl+V, Shift+Insert)는 브라우저의 붙여넣기를 쓴다(onPaste). */
 async function paste(): Promise<void> {
   try {
     const text = await window.api.readClipboard()
-    if (text !== '' && term && props.info.state === 'running') term.paste(text)
+    if (text !== '') {
+      if (term && props.info.state === 'running') term.paste(text)
+    } else await pasteImage()
   } catch (e: unknown) {
     console.error('붙여넣지 못했습니다', e)
   }
+}
+
+/** Ctrl+V 등 브라우저 붙여넣기: 글이 없고 이미지만 있으면 xterm 대신 이미지 경로를 넣는다 */
+function onPaste(e: ClipboardEvent): void {
+  const data = e.clipboardData
+  if (!data || data.getData('text/plain') !== '') return
+  if (![...data.items].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) return
+  e.preventDefault()
+  e.stopPropagation()
+  void pasteImage()
 }
 
 /** false 를 돌려주면 xterm 이 그 키를 처리하지 않는다(앱 단축키는 window 의 처리기로 올라간다) */
@@ -336,7 +363,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="term-pane">
-    <div class="term-wrap" @contextmenu.prevent="paste" @wheel.capture="onWheel">
+    <div class="term-wrap" @contextmenu.prevent="paste" @paste.capture="onPaste" @wheel.capture="onWheel">
       <div ref="host" class="term-host"></div>
     </div>
     <div v-if="info.state === 'waiting' && !plain" class="term-ended" role="status">

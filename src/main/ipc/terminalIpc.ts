@@ -1,5 +1,6 @@
-import { clipboard } from 'electron'
+import { app, clipboard } from 'electron'
 import { statSync } from 'node:fs'
+import { join } from 'node:path'
 import { IPC } from '@shared/ipc'
 import {
   TERMINAL_KINDS, TERMINAL_WHERES, launchProblemText, launchWhere, planLaunch,
@@ -12,6 +13,7 @@ import type { ClaudeService } from '../claudeService'
 import type { ClaudeContextWriter } from '../claudeContextFile'
 import { resolveInRoot } from '../filePaths'
 import { handle, listen } from './handle'
+import { saveClipboardImage } from '../clipboardImage'
 
 function isDirectory(path: string): boolean {
   try {
@@ -94,4 +96,5 @@ export function registerTerminalIpc(
 
   handle(IPC.clipboardRead, (): Promise<string> => clipboard.readText())
   handle(IPC.clipboardWrite, (text: string): Promise<void> => clipboard.writeText(String(text)))
+  handle(IPC.clipboardSaveImage, (): Promise<string> => saveClipboardImage(join(app.getPath('temp'), 'kiri-ide-paste')))
 }

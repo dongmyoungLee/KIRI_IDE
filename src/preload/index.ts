@@ -111,6 +111,7 @@ const api: Api = {
   },
   readClipboard: () => ipcRenderer.invoke(IPC.clipboardRead),
   writeClipboard: (text) => ipcRenderer.invoke(IPC.clipboardWrite, text),
+  saveClipboardImage: () => ipcRenderer.invoke(IPC.clipboardSaveImage),
   switchStatus: () => ipcRenderer.invoke(IPC.switchStatus),
   switchProgress: () => ipcRenderer.invoke(IPC.switchProgress),
   switchPreview: (mode, target) => ipcRenderer.invoke(IPC.switchPreview, mode, target),

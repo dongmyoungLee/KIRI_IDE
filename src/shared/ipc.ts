@@ -70,6 +70,7 @@ export const IPC = {
   terminalChanged: 'terminal:changed',
   clipboardRead: 'clipboard:readText',
   clipboardWrite: 'clipboard:writeText',
+  clipboardSaveImage: 'clipboard:saveImage',
   switchStatus: 'switch:status',
   switchProgress: 'switch:progress',
   switchPreview: 'switch:preview',
@@ -224,6 +225,8 @@ export interface Api extends GitApi, FilesApi, TodoApi, ClaudeApi {
   /** Windows 빌드 번호(예: 22631). 알 수 없으면 0. xterm 이 ConPTY 의 줄바꿈 방식에 맞추는 데 쓴다. */
   osBuild: number
   writeClipboard(text: string): Promise<void>
+  /** 클립보드의 이미지를 임시 PNG 로 저장하고 경로를 돌려준다. 이미지가 없으면 '' */
+  saveClipboardImage(): Promise<string>
   /** 활성 업체, DB 에 넣은 덤프, 지난 실행에서 중단된 전환 */
   switchStatus(): Promise<SwitchStatus>
   /** 진행 중이거나 마지막으로 끝난 전환. 없으면 null */
