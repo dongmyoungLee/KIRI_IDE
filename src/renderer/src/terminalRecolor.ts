@@ -3,7 +3,8 @@
  * Claude Code 는 그 배경을 정해진 24비트 색으로 보내는데(어두운 테마: 55,55,55), 터미널 바탕과 거의 같아 응답과 구분이 안 된다.
  * 출력 문자열에서 그 색 지정(SGR 48;2;r;g;b)만 찾아 바꾸고, 그 밖의 출력은 건드리지 않는다.
  */
-export interface RecolorRule { from: string; to: string }
+/** to: 바꿀 24비트 색("r;g;b"). index 가 있으면 대신 256색 팔레트 번호로 바꾼다(테마에서 반투명 색을 줄 수 있다) */
+export interface RecolorRule { from: string; to: string; index?: number }
 
 /** Claude Code 의 입력 블록 배경(평소·마우스 올림)과 바꿔 그릴 색의 CSS 변수 */
 export const USER_BLOCK_VARS: { from: string; name: string }[] = [
@@ -39,6 +40,8 @@ export function recolor(data: string, rules: RecolorRule[]): string {
   if (rules.length === 0 || !data.includes('48;2;')) return data
   return data.replace(BG_RE, (all: string, head: string, rgb: string) => {
     const rule = rules.find((r) => r.from === rgb)
-    return rule ? head + rule.to : all
+    if (!rule) return all
+    // head 는 "…48;2;" 로 끝난다. 팔레트 번호면 "…48;5;번호" 로 바꾼다
+    return rule.index !== undefined ? `${head.slice(0, -2)}5;${rule.index}` : head + rule.to
   })
 }

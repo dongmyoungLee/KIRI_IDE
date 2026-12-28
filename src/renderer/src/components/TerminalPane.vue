@@ -15,6 +15,7 @@ import { readTerminalFont, readTerminalTheme } from '@/terminalTheme'
 import { urlLinkProvider } from '@/terminalLinks'
 import { readRecolorRules, recolor, type RecolorRule } from '@/terminalRecolor'
 import SkinDecor from '@/terminalSkins/SkinDecor.vue'
+import FxLayer from '@/terminalSkins/FxLayer.vue'
 import { skinFont, skinOf, skinRecolorRules, skinTheme, type SkinDef } from '@/terminalSkins/skins'
 import { SkinActivity, isTypingData, type SkinEvent } from '@/terminalSkins/activity'
 import { playSkinSound } from '@/terminalSkins/sounds'
@@ -84,9 +85,11 @@ function onMotionChange(e: MediaQueryListEvent): void {
 }
 /** 반응 효과를 보일지(설정이 켜져 있고 시스템이 "동작 줄이기"가 아닐 때) */
 const effects = computed(() => skin.value.palette !== null && (settings.data?.terminal.skinEffects ?? true) && !reducedMotion.value)
-const fx = reactive<SkinFx>({ type: 0, enter: 0, responding: false, done: 0, cursorTop: 0 })
+const fx = reactive<SkinFx>({ type: 0, enter: 0, responding: false, done: 0, cursorX: 0, cursorY: 0 })
 /** 글 한 줄의 높이(px). 줄 공책처럼 줄에 맞춰 그리는 장식이 쓴다. 아직 모르면 0 */
 const cellH = ref(0)
+/** 글자 한 칸의 너비(px). 커서 위치를 계산할 때 쓴다 */
+let cellW = 0
 const wrapStyle = computed<Record<string, string>>(() => {
   const p = skin.value.padding
   const style: Record<string, string> = { '--pt': `${p.top}px`, '--pr': `${p.right}px`, '--pb': `${p.bottom}px`, '--pl': `${p.left}px` }
@@ -104,17 +107,37 @@ function recolorNow(): RecolorRule[] {
   return skinRecolorRules(skin.value) ?? readRecolorRules()
 }
 
-/** 글 한 줄의 높이를 화면에서 잰다(xterm 이 줄마다 높이를 정해 둔다) */
+/** 글 한 칸의 크기를 화면에서 잰다(xterm 이 줄마다 높이를 정해 두고, 화면 너비는 칸 수 × 칸 너비다) */
 function measureCell(): void {
   const row = host.value?.querySelector<HTMLElement>('.xterm-rows > div')
   const h = row?.getBoundingClientRect().height ?? 0
   if (h > 0 && Math.abs(h - cellH.value) > 0.01) cellH.value = h
+  const screen = host.value?.querySelector<HTMLElement>('.xterm-screen')
+  if (screen && term && term.cols > 0) cellW = screen.getBoundingClientRect().width / term.cols
+}
+
+/** 지금 커서의 위치(터미널 영역 기준, 세로는 줄 가운데)를 반응 신호에 적는다 */
+function markCursor(): void {
+  if (!term) return
+  if (cellW === 0 || cellH.value === 0) measureCell()
+  const b = term.buffer.active
+  const p = skin.value.padding
+  fx.cursorX = p.left + Math.min(b.cursorX, term.cols - 1) * cellW
+  fx.cursorY = p.top + b.cursorY * cellH.value + cellH.value / 2
 }
 
 function onSkinEvent(e: SkinEvent): void {
-  if (e === 'type') fx.type++
-  else if (e === 'enter') {
-    fx.cursorTop = term ? term.buffer.active.cursorY * cellH.value : 0
+  if (e === 'type') {
+    // 친 글자가 화면에 찍혀 커서가 옮겨 간 뒤의 자리에서 터뜨린다
+    if (typeTimer === undefined) {
+      typeTimer = setTimeout(() => {
+        typeTimer = undefined
+        markCursor()
+        fx.type++
+      }, 40)
+    }
+  } else if (e === 'enter') {
+    markCursor()
     fx.enter++
   } else if (e === 'respondStart') fx.responding = true
   else if (e === 'respondEnd') fx.responding = false
@@ -125,6 +148,7 @@ function onSkinEvent(e: SkinEvent): void {
   else if (e === 'enter') playSkinSound('chime')
   else if (e === 'done') playSkinSound(skin.value.id === 'pixelNight' ? 'jingle' : 'chime')
 }
+let typeTimer: ReturnType<typeof setTimeout> | undefined
 const activity = new SkinActivity(onSkinEvent)
 
 function fontSize(): number {
@@ -236,10 +260,6 @@ function onKey(e: KeyboardEvent): boolean {
     }
     return false
   }
-  // Enter(보내기): 스킨 반응 효과에 알린다(조합 중인 Enter 는 글자 확정이라 뺀다)
-  if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && e.keyCode !== 229 && props.info.state === 'running') {
-    activity.submitted()
-  }
   // Enter(보내기): 붙여 넣은 이미지 미리보기를 비운다
   if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && pasted.value.length > 0) {
     pasted.value = []
@@ -317,7 +337,11 @@ async function open(): Promise<void> {
     t.registerLinkProvider(urlLinkProvider(t, openLink))
     t.onData((data) => {
       if (props.info.state === 'running') window.api.writeTerminal(id, data)
-      if (isTypingData(data)) activity.typed()
+      // 스킨 반응 효과: Enter 는 xterm 이 실제로 보낸 '\r' 로 본다(한글 조합 중 Enter 처럼 키 이벤트만으로는 알 수 없는 경우까지)
+      if (props.info.state === 'running') {
+        if (data === '\r') activity.submitted()
+        else if (isTypingData(data)) activity.typed()
+      }
       // 조합이 끝나 확정된 글자가 나갔으면 기다리던 줄바꿈을 그 뒤에 보낸다
       if (newlineWaiting && !composing) sendNewline()
     })
@@ -441,6 +465,7 @@ onBeforeUnmount(() => {
   disposed = true
   if (newlineTimer !== undefined) clearTimeout(newlineTimer)
   activity.dispose()
+  if (typeTimer !== undefined) clearTimeout(typeTimer)
   motionQuery?.removeEventListener('change', onMotionChange)
   detach()
   observer?.disconnect()
@@ -467,6 +492,7 @@ onBeforeUnmount(() => {
     >
       <SkinDecor :skin="skin.id" :fx="fx" :effects="effects" />
       <div ref="host" class="term-host"></div>
+      <FxLayer v-if="effects" :skin="skin.id" :fx="fx" />
       <div v-if="pasted.length > 0" class="pasted" aria-label="붙여 넣은 이미지">
         <button v-for="(p, i) in pasted" :key="p.path" class="pasted-img" type="button" :title="`${p.path} (눌러서 크게 보기)`" @click="viewing = p">
           <img :src="p.url" :alt="`붙여 넣은 이미지 ${i + 1}`" />

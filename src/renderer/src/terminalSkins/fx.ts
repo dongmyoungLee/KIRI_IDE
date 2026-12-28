@@ -2,14 +2,15 @@ import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 
 /**
  * 스킨 장식이 받는 반응 신호. 횟수는 일이 생길 때마다 1 씩 오른다(장식은 바뀐 것만 보고 움직인다).
- *   cursorTop: 커서 줄의 글 영역 기준 위치(px). 낙서 스킨의 체크 표시처럼 줄에 맞출 때 쓴다
+ *   cursorX, cursorY: 마지막 입력·Enter 때 커서의 위치(터미널 영역 기준 px, 세로는 줄 가운데). 효과를 커서에서 터뜨릴 때 쓴다
  */
 export interface SkinFx {
   type: number
   enter: number
   responding: boolean
   done: number
-  cursorTop: number
+  cursorX: number
+  cursorY: number
 }
 
 export interface DecorProps {

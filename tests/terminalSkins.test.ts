@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { TERMINAL_SKIN_IDS } from '@shared/settings'
-import { ANSI_KEYS, SKINS, SKIN_LIST, skinFont, skinOf, skinRecolorRules, skinTheme } from '../src/renderer/src/terminalSkins/skins'
+import { ANSI_KEYS, SKINS, SKIN_LIST, USER_BLOCK_HOVER_INDEX, USER_BLOCK_INDEX, skinFont, skinOf, skinRecolorRules, skinTheme } from '../src/renderer/src/terminalSkins/skins'
+import { recolor } from '../src/renderer/src/terminalRecolor'
 
 const HEX6 = /^#[0-9A-F]{6}$/i
 const HEX6_8 = /^#[0-9A-F]{6}([0-9A-F]{2})?$/i
@@ -63,10 +64,20 @@ describe('skinFont', () => {
 describe('skinRecolorRules', () => {
   it('Claude Code 입력 블록의 어두운·밝은 배경을 스킨 색으로 바꾼다', () => {
     const rules = skinRecolorRules(SKINS.doodle) ?? []
-    // #FFF3A8 → 255;243;168, #FBEA85 → 251;234;133
-    expect(rules).toContainEqual({ from: '55;55;55', to: '255;243;168' })
-    expect(rules).toContainEqual({ from: '240;240;240', to: '255;243;168' })
-    expect(rules).toContainEqual({ from: '70;70;70', to: '251;234;133' })
+    // #FFF3A8 → 255;243;168, #FBEA85 → 251;234;133. 반투명하게 그리려고 팔레트 번호로 바꾼다
+    expect(rules).toContainEqual({ from: '55;55;55', to: '255;243;168', index: USER_BLOCK_INDEX })
+    expect(rules).toContainEqual({ from: '240;240;240', to: '255;243;168', index: USER_BLOCK_INDEX })
+    expect(rules).toContainEqual({ from: '70;70;70', to: '251;234;133', index: USER_BLOCK_HOVER_INDEX })
     expect(rules).toHaveLength(6)
+  })
+  it('스킨 테마는 그 팔레트 번호에 반투명 입력 블록 색을 넣는다', () => {
+    const ext = skinTheme(SKINS.doodle)?.extendedAnsi ?? []
+    expect(ext[USER_BLOCK_INDEX - 16]).toMatch(/^#FFF3A8[0-9A-F]{2}$/i)
+    expect(ext[USER_BLOCK_HOVER_INDEX - 16]).toMatch(/^#FBEA85[0-9A-F]{2}$/i)
+    expect(ext[USER_BLOCK_INDEX - 16]?.toUpperCase().endsWith('FF')).toBe(false)
+  })
+  it('recolor 는 팔레트 번호 규칙이면 48;5;번호 로 바꾼다', () => {
+    const out = recolor('\x1b[48;2;55;55;55mhi\x1b[0m', skinRecolorRules(SKINS.hanji) ?? [])
+    expect(out).toBe(`\x1b[48;5;${USER_BLOCK_INDEX}mhi\x1b[0m`)
   })
 })

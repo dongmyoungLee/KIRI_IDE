@@ -2,18 +2,27 @@
 import { ref, watch } from 'vue'
 import PixelArt from '../PixelArt.vue'
 import { ORE_DIAMOND, ORE_EMERALD, ORE_GOLD, PICKAXE, TORCH, type Sprite } from '../sprites'
+import { stoneTile } from '../art'
 import { useBursts, usePulse, type DecorProps } from '../fx'
 
-/** 블록 동굴: 돌 블록 둘레, 모서리의 빛나는 광석, 양옆 횃불, 아래 여백의 경험치 막대 */
+/*
+ * 블록 동굴: 화면 전체가 돌 블록 벽이고(블록 이음매가 보인다), 광석 블록이 박혀 있고, 양옆 횃불이 벽을 비춘다.
+ * 글 영역은 어둡게 비치는 돌 액자 창이다. 아래 여백에 경험치 막대.
+ */
 const props = defineProps<DecorProps>()
 const on = (): boolean => props.effects
 
-/** 둘레의 광석 블록(모서리 넷과 양옆 가장자리). side 는 가장자리 블록의 세로 위치(%) */
-const ORES: { cls: string; sprite: Sprite; side?: number }[] = [
-  { cls: 'tl', sprite: ORE_DIAMOND }, { cls: 'tr', sprite: ORE_GOLD },
-  { cls: 'bl', sprite: ORE_EMERALD }, { cls: 'br', sprite: ORE_DIAMOND },
-  { cls: 'l', sprite: ORE_GOLD, side: 22 }, { cls: 'l', sprite: ORE_EMERALD, side: 66 }, { cls: 'l', sprite: ORE_DIAMOND, side: 80 },
-  { cls: 'r', sprite: ORE_EMERALD, side: 18 }, { cls: 'r', sprite: ORE_DIAMOND, side: 62 }, { cls: 'r', sprite: ORE_GOLD, side: 78 }
+const WALL = stoneTile(['#4A5058', '#42474E', '#3B4046', '#353A40', '#2F3338'], '#202328', 11)
+
+/** 벽에 박힌 광석(위치 %, 크기 px). 글 뒤에 있는 것은 창의 어두운 막 아래에서 흐리게 보인다 */
+const ORES: { x: number; y: number; size: number; sprite: Sprite }[] = [
+  { x: 1, y: 1, size: 40, sprite: ORE_DIAMOND }, { x: 95.5, y: 1, size: 40, sprite: ORE_GOLD },
+  { x: 1, y: 86, size: 40, sprite: ORE_EMERALD }, { x: 95.5, y: 86, size: 40, sprite: ORE_DIAMOND },
+  { x: .5, y: 22, size: 32, sprite: ORE_GOLD }, { x: .5, y: 64, size: 32, sprite: ORE_DIAMOND },
+  { x: 96.5, y: 20, size: 32, sprite: ORE_EMERALD }, { x: 96.5, y: 66, size: 32, sprite: ORE_GOLD },
+  { x: 74, y: 12, size: 56, sprite: ORE_DIAMOND }, { x: 86, y: 40, size: 64, sprite: ORE_GOLD },
+  { x: 70, y: 58, size: 48, sprite: ORE_EMERALD }, { x: 84, y: 72, size: 56, sprite: ORE_DIAMOND },
+  { x: 58, y: 80, size: 40, sprite: ORE_GOLD }, { x: 40, y: 70, size: 36, sprite: ORE_EMERALD }
 ]
 const POP_COLORS = ['#7D838C', '#5B6067', '#4FD8E8', '#F2C43A', '#3BCB5A']
 
@@ -31,9 +40,17 @@ watch(() => props.fx.done, () => {
 </script>
 
 <template>
-  <div class="decor" :class="{ still: !effects }" aria-hidden="true">
-    <div class="panel"></div>
-    <PixelArt v-for="(o, i) in ORES" :key="i" class="ore" :class="o.cls" :style="o.side === undefined ? undefined : { top: `${o.side}%`, animationDelay: `${i * .45}s` }" :sprite="o.sprite" />
+  <div class="decor" :class="{ still: !effects }" :style="{ backgroundImage: WALL }" aria-hidden="true">
+    <div class="light left" :class="{ flare: flare.on.value }"></div>
+    <div class="light right" :class="{ flare: flare.on.value }"></div>
+    <PixelArt
+      v-for="(o, i) in ORES"
+      :key="i"
+      class="ore"
+      :style="{ left: `${o.x}%`, top: `${o.y}%`, width: `${o.size}px`, height: `${o.size}px`, animationDelay: `${(i % 5) * .7}s` }"
+      :sprite="o.sprite"
+    />
+    <div class="panel"><span class="plate">[ CLAUDE CAVE ]</span></div>
     <PixelArt class="torch left" :class="{ flare: flare.on.value }" :sprite="TORCH" />
     <PixelArt class="torch right" :class="{ flare: flare.on.value }" :sprite="TORCH" />
 
@@ -49,63 +66,67 @@ watch(() => props.fx.done, () => {
 <style scoped>
 .decor {
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;
-  background-color: #3A3F45;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' shape-rendering='crispEdges'%3E%3Crect width='32' height='32' fill='%233A3F45'/%3E%3Crect x='0' y='0' width='8' height='8' fill='%23444950'/%3E%3Crect x='16' y='4' width='8' height='4' fill='%23323639'/%3E%3Crect x='8' y='12' width='8' height='8' fill='%2334383D'/%3E%3Crect x='24' y='16' width='8' height='8' fill='%23474C53'/%3E%3Crect x='4' y='24' width='8' height='8' fill='%23313539'/%3E%3Crect x='20' y='26' width='4' height='4' fill='%234B5057'/%3E%3Crect x='28' y='0' width='4' height='8' fill='%23353A3F'/%3E%3Crect x='12' y='28' width='8' height='4' fill='%23404549'/%3E%3C/svg%3E");
-  background-size: 32px 32px;
-  image-rendering: pixelated;
+  background-color: #3B4046; background-size: 64px 64px; image-rendering: pixelated;
+  --pixel: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace);
 }
+/* 횃불 빛: 벽을 주황빛으로 비추고 조금씩 흔들린다 */
+.light { position: absolute; top: calc(42% - 170px); width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 170, 60, .34) 0%, rgba(255, 140, 40, .12) 38%, transparent 68%); animation: glowflick 1.8s ease-in-out infinite alternate; }
+.light.left { left: -170px; }
+.light.right { right: -170px; animation-delay: -.9s; }
+@keyframes glowflick { 0% { opacity: .75; } 40% { opacity: 1; } 70% { opacity: .85; } 100% { opacity: .95; } }
+.light.flare { animation: none; opacity: 1; filter: brightness(1.8); transform: scale(1.25); transition: transform 200ms, filter 200ms; }
+.ore { position: absolute; animation: glint 3.4s ease-in-out infinite; }
+@keyframes glint { 50% { filter: brightness(1.35) drop-shadow(0 0 6px rgba(150, 230, 255, .6)); } }
 .panel {
-  position: absolute; top: calc(var(--pt) - 7px); right: calc(var(--pr) - 7px); bottom: calc(var(--pb) - 7px); left: calc(var(--pl) - 7px);
-  background: rgba(18, 21, 25, .94);
-  border: 4px solid; border-color: #2A2E33 #7D838C #7D838C #2A2E33;
-  box-shadow: 0 0 0 2px #16191C, inset 0 0 0 2px #0D0F12;
+  position: absolute; top: calc(var(--pt) - 10px); right: calc(var(--pr) - 10px); bottom: calc(var(--pb) - 10px); left: calc(var(--pl) - 10px);
+  background: rgba(12, 14, 18, .58);
+  border: 6px solid; border-color: #2A2E33 #868C95 #868C95 #2A2E33;
+  box-shadow: 0 0 0 3px #15181C, inset 0 0 0 3px #0B0D10;
 }
-.ore { position: absolute; width: 24px; height: 24px; animation: glint 3.2s ease-in-out infinite; }
-.ore.tl { left: 2px; top: 1px; }
-.ore.tr { right: 2px; top: 1px; animation-delay: .8s; }
-.ore.bl { left: 2px; bottom: 6px; animation-delay: 1.6s; }
-.ore.br { right: 2px; bottom: 6px; animation-delay: 2.4s; }
-.ore.l { left: 1px; }
-.ore.r { right: 1px; }
-@keyframes glint { 50% { filter: brightness(1.35) drop-shadow(0 0 4px rgba(150, 230, 255, .55)); } }
-.torch { position: absolute; top: 42%; width: 10px; height: 28px; }
-.torch.left { left: 8px; }
-.torch.right { right: 8px; }
-.torch :deep(.flame) { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 600ms steps(2) infinite alternate; }
-@keyframes flicker { to { opacity: .8; } }
-.torch.flare { filter: drop-shadow(0 0 6px rgba(255, 190, 60, .95)) brightness(1.3); transition: filter 120ms; }
+.plate {
+  position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 2px 20px; white-space: nowrap;
+  background: #5B6067; color: #FFD24A; font: 800 16px/20px var(--pixel); letter-spacing: .08em; text-shadow: 2px 2px 0 #2A1E05;
+  border: 4px solid; border-color: #868C95 #2A2E33 #2A2E33 #868C95; box-shadow: 0 0 0 3px #15181C;
+}
+.torch { position: absolute; top: 40%; width: 20px; height: 55px; z-index: 0; }
+.torch.left { left: 10px; }
+.torch.right { right: 10px; }
+.torch :deep(.flame) { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 500ms steps(2) infinite alternate; }
+@keyframes flicker { to { opacity: .75; transform: scaleY(1.15); } }
+.torch.flare { filter: drop-shadow(0 0 12px rgba(255, 190, 60, 1)) drop-shadow(0 0 26px rgba(255, 140, 30, .85)) brightness(1.4); }
 .torch.flare :deep(.flame) { animation: flare 900ms ease-out; }
-@keyframes flare { 0% { transform: scale(1); } 25% { transform: scale(1.8, 2.2); } 100% { transform: scale(1); } }
+@keyframes flare { 0% { transform: scale(1); } 25% { transform: scale(2.2, 2.8); } 100% { transform: scale(1); } }
 .xp {
-  position: absolute; left: 60px; right: 60px; bottom: 11px; height: 10px;
-  background: #1C2618; box-shadow: 0 0 0 2px #0B0F09, inset 0 2px 0 #121910;
+  position: absolute; left: 80px; right: 80px; bottom: 10px; height: 12px;
+  background: #1C2618; box-shadow: 0 0 0 3px #0B0F09, inset 0 2px 0 #121910;
 }
 .xp-fill {
   height: 100%; transition: width 600ms steps(6);
   background: linear-gradient(180deg, #8EF06A 0 30%, #4FC234 30% 100%);
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 11px);
-  mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 11px);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px);
+  mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px);
 }
-.pick { position: absolute; left: 32px; bottom: 6px; width: 20px; height: 20px; transform-origin: 10% 95%; animation: swing 520ms ease-in-out infinite alternate; }
-@keyframes swing { from { transform: rotate(-35deg); } to { transform: rotate(25deg); } }
-.frag { position: absolute; bottom: 20px; width: 4px; height: 4px; animation: frag 650ms cubic-bezier(.2, .7, .4, 1) forwards; }
+.pick { position: absolute; left: 46px; bottom: 6px; width: 26px; height: 26px; transform-origin: 10% 95%; animation: swing 480ms ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-40deg); } to { transform: rotate(28deg); } }
+.frag { position: absolute; bottom: 24px; width: 6px; height: 6px; animation: frag 650ms cubic-bezier(.2, .7, .4, 1) forwards; }
 @keyframes frag {
   0% { transform: translate(0, 0); opacity: 1; }
-  45% { transform: translate(calc(var(--dx) * .5), -16px); }
+  45% { transform: translate(calc(var(--dx) * .5), -18px); }
   100% { transform: translate(var(--dx), 4px); opacity: 0; }
 }
 .loot {
-  position: absolute; right: 64px; bottom: 24px; display: flex; align-items: center; gap: 4px; padding: 1px 6px 1px 2px;
-  background: rgba(16, 18, 22, .9); box-shadow: 0 0 0 2px #7D838C;
-  color: #FFE17A; font-size: 11px; font-weight: 700; line-height: 14px; text-shadow: 1px 1px 0 #000;
-  font-family: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace);
+  position: absolute; right: 84px; bottom: 26px; display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px;
+  background: rgba(16, 18, 22, .94); box-shadow: 0 0 0 3px #868C95;
+  color: #FFE17A; font: 800 15px/22px var(--pixel); text-shadow: 1px 1px 0 #000;
   animation: loot 1600ms ease-out forwards;
 }
-.loot-ore { width: 12px; height: 12px; }
+.loot-ore { width: 20px; height: 20px; animation: spin-ore 600ms steps(4) 2; }
+@keyframes spin-ore { 50% { transform: scaleX(-1); } }
 @keyframes loot {
-  0% { transform: translateY(8px); opacity: 0; }
-  15% { transform: translateY(0); opacity: 1; }
+  0% { transform: translateY(10px) scale(.8); opacity: 0; }
+  15% { transform: translateY(0) scale(1.08); opacity: 1; }
+  25% { transform: scale(1); }
   80% { opacity: 1; }
-  100% { transform: translateY(-4px); opacity: 0; }
+  100% { transform: translateY(-6px); opacity: 0; }
 }
 </style>

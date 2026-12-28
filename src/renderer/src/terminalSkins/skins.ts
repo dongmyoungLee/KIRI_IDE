@@ -71,7 +71,7 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#5C534A', brightRed: '#B5372C', brightGreen: '#5C7E42', brightYellow: '#A27A22', brightBlue: '#3B6188', brightMagenta: '#91456C', brightCyan: '#377E7B', brightWhite: '#877E74'
       }
     },
-    fonts: [], cursorStyle: 'block', padding: { top: 14, right: 12, bottom: 14, left: 20 }
+    fonts: [], cursorStyle: 'block', padding: { top: 30, right: 58, bottom: 32, left: 34 }
   },
   pixelCat: {
     id: 'pixelCat', name: '픽셀 고양이', hint: '레트로 게임 화면과 고양이 한 마리', light: false,
@@ -83,7 +83,7 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#6A6188', brightRed: '#FF9DA8', brightGreen: '#A8EBB7', brightYellow: '#FFE08F', brightBlue: '#A3C2FF', brightMagenta: '#DAB8FF', brightCyan: '#A3EEF3', brightWhite: '#F5F2FF'
       }
     },
-    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 18, right: 18, bottom: 42, left: 20 }
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 36, right: 30, bottom: 46, left: 30 }
   },
   garden: {
     id: 'garden', name: '터미널 정원', hint: '흙과 새싹이 자라는 화면', light: false,
@@ -95,7 +95,7 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#6B7B66', brightRed: '#F2A48F', brightGreen: '#B5E08A', brightYellow: '#F5DA85', brightBlue: '#A3C9E3', brightMagenta: '#E8B5D4', brightCyan: '#9EDCCB', brightWhite: '#FAF4E2'
       }
     },
-    fonts: [], cursorStyle: 'underline', padding: { top: 14, right: 30, bottom: 48, left: 18 }
+    fonts: [], cursorStyle: 'underline', padding: { top: 30, right: 44, bottom: 54, left: 34 }
   },
   doodle: {
     id: 'doodle', name: '공책 낙서', hint: '줄 공책에 볼펜으로 쓴 글', light: true,
@@ -107,7 +107,7 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#565C68', brightRed: '#D94A3B', brightGreen: '#3A9663', brightYellow: '#B38F12', brightBlue: '#2F55B8', brightMagenta: '#9450BD', brightCyan: '#2793A8', brightWhite: '#7A808C'
       }
     },
-    fonts: [], cursorStyle: 'bar', padding: { top: 12, right: 14, bottom: 12, left: 50 }
+    fonts: [], cursorStyle: 'bar', padding: { top: 30, right: 26, bottom: 30, left: 72 }
   },
   voxelCave: {
     id: 'voxelCave', name: '블록 동굴', hint: '돌 블록과 빛나는 광석', light: false,
@@ -119,7 +119,7 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#6E757E', brightRed: '#FF8F85', brightGreen: '#9BEF7A', brightYellow: '#FFE17A', brightBlue: '#8CC2FF', brightMagenta: '#E4AEFF', brightCyan: '#8CF0F3', brightWhite: '#FFFFFF'
       }
     },
-    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 24, right: 26, bottom: 38, left: 26 }
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 40, right: 42, bottom: 46, left: 42 }
   },
   pixelNight: {
     id: 'pixelNight', name: '픽셀 밤하늘', hint: '별이 뜬 밤하늘과 대화 상자', light: false,
@@ -131,9 +131,18 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
         brightBlack: '#6C7690', brightRed: '#FF9E80', brightGreen: '#AEF08E', brightYellow: '#FFE594', brightBlue: '#A6CAFF', brightMagenta: '#E4BEFF', brightCyan: '#97EFEC', brightWhite: '#FFFFFF'
       }
     },
-    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 26, right: 26, bottom: 40, left: 26 }
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 42, right: 36, bottom: 50, left: 36 }
   }
 }
+
+/**
+ * Claude Code 입력 블록을 바꿔 그릴 256색 팔레트 번호. 거의 쓰이지 않는 남색 두 칸(17, 18)을 빌려
+ * 스킨 테마에서 반투명 색으로 덮어쓴다(16 은 원래 색 그대로 둔다)
+ */
+export const USER_BLOCK_INDEX = 17
+export const USER_BLOCK_HOVER_INDEX = 18
+/** 입력 블록 배경의 불투명도(16진 두 자리). 뒤 그림이 비치되 블록은 알아볼 수 있게 */
+const USER_BLOCK_ALPHA = '9E'
 
 /** 설정 화면의 카드 순서 */
 export const SKIN_LIST: SkinDef[] = TERMINAL_SKIN_IDS.map((id) => SKINS[id])
@@ -160,6 +169,7 @@ export function skinTheme(skin: SkinDef): ITheme | null {
     selectionInactiveBackground: p.selection
   }
   for (const key of ANSI_KEYS) theme[key] = p.ansi[key]
+  theme.extendedAnsi = ['#000000', `${p.userBlock}${USER_BLOCK_ALPHA}`, `${p.userBlockHover}${USER_BLOCK_ALPHA}`]
   return theme
 }
 
@@ -176,8 +186,11 @@ export function skinRecolorRules(skin: SkinDef): RecolorRule[] | null {
   const base = hexToSgr(p.userBlock)
   const hover = hexToSgr(p.userBlockHover)
   // Claude Code 가 어두운 테마·밝은 테마에서 쓰는 입력 블록 배경(terminalRecolor.ts 의 USER_BLOCK_VARS 와 같은 값)
+  // 24비트 색에는 투명도가 없으므로 테마에서 반투명 색을 준 팔레트 번호로 바꿔 뒤 그림이 비치게 한다
   return [
-    { from: '55;55;55', to: base }, { from: '240;240;240', to: base }, { from: '220;220;220', to: base },
-    { from: '70;70;70', to: hover }, { from: '252;252;252', to: hover }, { from: '232;232;232', to: hover }
-  ].filter((r) => r.to !== '')
+    { from: '55;55;55', to: base, index: USER_BLOCK_INDEX }, { from: '240;240;240', to: base, index: USER_BLOCK_INDEX },
+    { from: '220;220;220', to: base, index: USER_BLOCK_INDEX },
+    { from: '70;70;70', to: hover, index: USER_BLOCK_HOVER_INDEX }, { from: '252;252;252', to: hover, index: USER_BLOCK_HOVER_INDEX },
+    { from: '232;232;232', to: hover, index: USER_BLOCK_HOVER_INDEX }
+  ]
 }

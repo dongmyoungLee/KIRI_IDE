@@ -50,6 +50,8 @@ export class SkinActivity {
   }
 
   submitted(): void {
+    // Enter 는 글자 입력이 아니다: 바로 뒤에 오는 응답 출력을 입력 메아리로 잘못 보지 않게 지운다
+    this.lastTypedAt = -Infinity
     this.awaiting = true
     this.gotResponse = false
     this.emit('enter')

@@ -82,6 +82,23 @@ describe('SkinActivity', () => {
     expect(events).toEqual(['enter', 'type', 'respondStart'])
   })
 
+  it('글자를 친 직후 Enter 를 눌러도 곧바로 오는 출력은 응답으로 본다(Enter 는 입력 메아리가 아니다)', () => {
+    const { events, a } = setup()
+    a.typed()
+    vi.advanceTimersByTime(20)
+    a.submitted()
+    vi.advanceTimersByTime(10)
+    a.output()
+    expect(events).toEqual(['type', 'enter', 'respondStart'])
+    // 스피너처럼 출력이 이어지면 계속 응답 중이고, 1.5초 멈추면 끝난다
+    for (let i = 0; i < 20; i++) {
+      vi.advanceTimersByTime(100)
+      a.output()
+    }
+    vi.advanceTimersByTime(1500)
+    expect(events).toEqual(['type', 'enter', 'respondStart', 'respondEnd', 'done'])
+  })
+
   it('dispose 하면 남은 타이머가 알림을 보내지 않는다', () => {
     const { events, a } = setup()
     a.submitted()
