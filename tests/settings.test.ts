@@ -45,7 +45,14 @@ describe('터미널 스킨 설정', () => {
   it('스킨 항목이 없는 예전 설정 파일도 기본값으로 채워 읽는다', () => {
     const old = { terminal: { claudeCommand: 'claude', defaultShell: 'cmd', fontSize: 15 } }
     const merged = normalizeSettings(deepMerge(DEFAULT_SETTINGS, old as Partial<typeof DEFAULT_SETTINGS>))
-    expect(merged.terminal).toEqual({ claudeCommand: 'claude', defaultShell: 'cmd', fontSize: 15, skin: 'default', skinEffects: true, skinSounds: false })
+    expect(merged.terminal).toEqual({ claudeCommand: 'claude', defaultShell: 'cmd', fontSize: 15, skin: 'default', skinEffects: true, skinSounds: false, claudeIntro: true })
+  })
+  it('시작 인트로는 기본으로 켜져 있고, 참·거짓이 아니면 켜짐으로 되돌린다', () => {
+    expect(DEFAULT_SETTINGS.terminal.claudeIntro).toBe(true)
+    const bad = deepMerge(DEFAULT_SETTINGS, { terminal: { claudeIntro: 'no' } } as unknown as Partial<typeof DEFAULT_SETTINGS>)
+    expect(normalizeSettings(bad).terminal.claudeIntro).toBe(true)
+    const off = deepMerge(DEFAULT_SETTINGS, { terminal: { claudeIntro: false } })
+    expect(normalizeSettings(off).terminal.claudeIntro).toBe(false)
   })
   it('모르는 스킨이나 모양이 틀린 값은 기본값으로 되돌린다', () => {
     const bad = deepMerge(DEFAULT_SETTINGS, { terminal: { skin: 'neon', skinEffects: 'yes', skinSounds: 1 } } as unknown as Partial<typeof DEFAULT_SETTINGS>)

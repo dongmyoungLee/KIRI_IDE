@@ -20,6 +20,8 @@ import { skinFont, skinOf, skinRecolorRules, skinTheme, type SkinDef } from '@/t
 import { SkinActivity, isTypingData, type SkinEvent } from '@/terminalSkins/activity'
 import { playSkinSound } from '@/terminalSkins/sounds'
 import type { SkinFx } from '@/terminalSkins/fx'
+import ClaudeIntro from './ClaudeIntro.vue'
+import { claimClaudeIntro } from '@/claudeIntro'
 
 /** 터미널 하나의 화면. 탭을 바꿔도 없애지 않고 숨기기만 하므로 내용과 스크롤 위치가 유지된다. */
 // plain: 끝났을 때의 "다시 시작" 줄을 보이지 않는다(로그인 창처럼 한 번 쓰고 닫는 터미널)
@@ -84,6 +86,20 @@ function onMotionChange(e: MediaQueryListEvent): void {
   reducedMotion.value = e.matches
 }
 /** 반응 효과를 보일지(설정이 켜져 있고 시스템이 "동작 줄이기"가 아닐 때) */
+/*
+ * KIRI 인트로: 앱을 켠 뒤 처음 화면에 보이는 실행 중인 Claude 탭에 한 번만 띄운다.
+ * 설정에서 껐거나 움직임 줄이기를 켰으면 띄우지 않는다.
+ */
+const showIntro = ref(false)
+watch(
+  () => props.visible && props.info.kind === 'claude' && !props.plain && props.info.state === 'running' && settings.data !== null,
+  (ready) => {
+    if (!ready || settings.data?.terminal.claudeIntro === false) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (claimClaudeIntro()) showIntro.value = true
+  },
+  { immediate: true }
+)
 const effects = computed(() => skin.value.palette !== null && (settings.data?.terminal.skinEffects ?? true) && !reducedMotion.value)
 const fx = reactive<SkinFx>({ type: 0, enter: 0, responding: false, done: 0, cursorX: 0, cursorY: 0 })
 /** 글 한 줄의 높이(px). 줄 공책처럼 줄에 맞춰 그리는 장식이 쓴다. 아직 모르면 0 */
@@ -503,6 +519,7 @@ onBeforeUnmount(() => {
       <div v-if="viewing" class="pasted-view" role="dialog" aria-label="이미지 크게 보기" @click="viewing = null">
         <img :src="viewing.url" alt="붙여 넣은 이미지" />
       </div>
+      <ClaudeIntro v-if="showIntro" @done="showIntro = false" />
     </div>
     <div v-if="info.state === 'waiting' && !plain" class="term-ended" role="status">
       <span v-if="waking">이전 대화를 이어 여는 중</span>

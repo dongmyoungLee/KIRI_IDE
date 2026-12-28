@@ -251,7 +251,8 @@ const skinSounds = computed(() => settings.data?.terminal.skinSounds ?? false)
 function setSkin(value: TerminalSkinId): void {
   if (value !== skin.value) void settings.update({ terminal: { skin: value } })
 }
-function setSkinFlag(key: 'skinEffects' | 'skinSounds', e: Event): void {
+const claudeIntro = computed(() => settings.data?.terminal.claudeIntro ?? true)
+function setSkinFlag(key: 'skinEffects' | 'skinSounds' | 'claudeIntro', e: Event): void {
   void settings.update({ terminal: { [key]: (e.target as HTMLInputElement).checked } })
 }
 
@@ -413,6 +414,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <span class="lab">반응</span>
             <label class="chk"><input class="cbx" type="checkbox" :checked="skinEffects" @change="setSkinFlag('skinEffects', $event)" /><span>스킨 반응 효과</span></label>
             <label class="chk"><input class="cbx" type="checkbox" :checked="skinSounds" @change="setSkinFlag('skinSounds', $event)" /><span>스킨 효과음</span></label>
+            <label class="chk" title="앱을 켠 뒤 처음 여는 Claude 탭에 KIRI 로고 인트로를 2초쯤 보여 줍니다"><input class="cbx" type="checkbox" :checked="claudeIntro" @change="setSkinFlag('claudeIntro', $event)" /><span>시작 인트로</span></label>
           </div>
         </template>
 

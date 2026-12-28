@@ -19,8 +19,9 @@ export interface Settings {
    *   skin: 터미널 스킨(색·글꼴·둘레 장식). 'default' 는 앱 테마 색을 그대로 쓴다
    *   skinEffects: 입력·응답에 맞춰 스킨 장식이 움직이는 반응 효과
    *   skinSounds: 반응 효과에 곁들이는 짧은 효과음
+   *   claudeIntro: 앱을 켠 뒤 처음 여는 Claude 탭에 KIRI 인트로를 보여 준다
    */
-  terminal: { claudeCommand: string; defaultShell: ShellKind; fontSize: number; skin: TerminalSkinId; skinEffects: boolean; skinSounds: boolean }
+  terminal: { claudeCommand: string; defaultShell: ShellKind; fontSize: number; skin: TerminalSkinId; skinEffects: boolean; skinSounds: boolean; claudeIntro: boolean }
   /**
    * 실행형 할 일(작업 대기열).
    *   command: 할 일 전용 명령어. 비어 있으면 terminal.claudeCommand 를 쓴다.
@@ -87,7 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
     backend: { path: '', command: 'npm run dev', cwd: '.', url: 'http://localhost:3000' }
   },
   layout: { sidebarWidth: 264, sidebarCollapsed: false, bottomHeight: 240, bottomCollapsed: false, todoWidth: 780 },
-  terminal: { claudeCommand: 'claude --dangerously-skip-permissions', defaultShell: 'powershell', fontSize: 13, skin: 'default', skinEffects: true, skinSounds: false },
+  terminal: { claudeCommand: 'claude --dangerously-skip-permissions', defaultShell: 'powershell', fontSize: 13, skin: 'default', skinEffects: true, skinSounds: false, claudeIntro: true },
   todo: { command: '', switchDb: false, startServers: false, onFailure: 'stop', timeoutMin: 30 },
   claude: { accounts: [], activeAccount: 'default', collectUsage: true },
   backendDb: { passwordEnc: '', envName: DEFAULT_DB_ENV_NAME },
@@ -114,15 +115,16 @@ export function dropRetiredSettings(raw: unknown): unknown {
 /**
  * 합친 설정에서 모양이 맞지 않는 값을 기본값으로 되돌린다(원본은 바꾸지 않는다).
  *   terminal.skin: 모르는 스킨(지워졌거나 손으로 고친 값)이면 기본 스킨
- *   terminal.skinEffects / skinSounds: 참·거짓이 아니면 기본값
+ *   terminal.skinEffects / skinSounds / claudeIntro: 참·거짓이 아니면 기본값
  */
 export function normalizeSettings(s: Settings): Settings {
   const t = s.terminal
   const skin = isTerminalSkin(t.skin) ? t.skin : DEFAULT_SETTINGS.terminal.skin
   const skinEffects = typeof t.skinEffects === 'boolean' ? t.skinEffects : DEFAULT_SETTINGS.terminal.skinEffects
   const skinSounds = typeof t.skinSounds === 'boolean' ? t.skinSounds : DEFAULT_SETTINGS.terminal.skinSounds
-  if (skin === t.skin && skinEffects === t.skinEffects && skinSounds === t.skinSounds) return s
-  return { ...s, terminal: { ...t, skin, skinEffects, skinSounds } }
+  const claudeIntro = typeof t.claudeIntro === 'boolean' ? t.claudeIntro : DEFAULT_SETTINGS.terminal.claudeIntro
+  if (skin === t.skin && skinEffects === t.skinEffects && skinSounds === t.skinSounds && claudeIntro === t.claudeIntro) return s
+  return { ...s, terminal: { ...t, skin, skinEffects, skinSounds, claudeIntro } }
 }
 
 export function deepMerge<T>(base: T, patch: DeepPartial<T>): T {
