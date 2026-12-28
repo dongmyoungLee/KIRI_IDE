@@ -1,0 +1,183 @@
+import type { ITheme } from '@xterm/xterm'
+import { hexToSgr, type RecolorRule } from '../terminalRecolor'
+import { TERMINAL_SKIN_IDS, isTerminalSkin, type TerminalSkinId } from '@shared/settings'
+
+/*
+ * 터미널 스킨의 색·글꼴·여백. 이 파일이 스킨 색의 원천(토큰)이라 색 값을 여기에 직접 둔다.
+ * 터미널 안의 글은 Claude Code 가 그리므로 스킨이 바꿀 수 있는 것은 xterm 의 색·글꼴·커서뿐이다.
+ * 나머지(종이 결, 액자, 식물, 고양이 …)는 글 영역 둘레(여백)나 뒤(투명한 바탕 아래)에 그리는 장식이다.
+ */
+
+/** xterm 의 16색 이름 순서 */
+export const ANSI_KEYS = [
+  'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
+  'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'
+] as const
+export type AnsiKey = typeof ANSI_KEYS[number]
+
+/** 글 영역의 여백(px). 장식은 이 여백과 글 뒤에 그린다 */
+export interface SkinPadding { top: number; right: number; bottom: number; left: number }
+
+export interface SkinPalette {
+  /** 글 뒤 바탕색(#RRGGBB). 대비 계산에 쓰이며, 장식이 비치도록 xterm 에는 투명하게 넘긴다 */
+  background: string
+  foreground: string
+  cursor: string
+  /** 선택 영역(#RRGGBBAA 처럼 반투명으로) */
+  selection: string
+  ansi: Record<AnsiKey, string>
+  /** Claude Code 의 "내가 입력한 말" 블록을 바꿔 그릴 배경색(평소, 마우스 올림) */
+  userBlock: string
+  userBlockHover: string
+}
+
+export interface SkinDef {
+  id: TerminalSkinId
+  /** 설정 화면에 보일 이름 */
+  name: string
+  /** 한 줄 설명 */
+  hint: string
+  /** 밝은 바탕인지(설정 미리보기 등에서 쓴다) */
+  light: boolean
+  /** null 이면 앱 테마(tokens.css)의 색을 읽는다(기본 스킨) */
+  palette: SkinPalette | null
+  /**
+   * 터미널 글꼴 앞에 붙일 글꼴(설치돼 있으면 쓴다). 없으면 기본 터미널 글꼴로 내려간다.
+   * 글꼴 파일을 앱에 넣게 되면 terminalSkins/skinFonts.css 에 @font-face 를 두고 그 이름을 여기에 쓰면 된다.
+   */
+  fonts: string[]
+  cursorStyle: 'block' | 'underline' | 'bar'
+  padding: SkinPadding
+}
+
+/** 지금의 기본 여백(스킨 이전과 같다) */
+const DEFAULT_PADDING: SkinPadding = { top: 8, right: 4, bottom: 8, left: 12 }
+
+/** 픽셀 글꼴(설치돼 있을 때만). 고정폭 글꼴만 넣는다: 비례폭 글꼴은 칸이 어긋난다 */
+const PIXEL_FONTS = ['GalmuriMono11', 'Galmuri11', 'DungGeunMo', 'NeoDunggeunmo Code', 'NeoDunggeunmo']
+
+export const SKINS: Record<TerminalSkinId, SkinDef> = {
+  default: {
+    id: 'default', name: '기본', hint: '앱 테마 색을 그대로 씁니다', light: false,
+    palette: null, fonts: [], cursorStyle: 'block', padding: DEFAULT_PADDING
+  },
+  hanji: {
+    id: 'hanji', name: '한지 먹', hint: '한지 위에 먹으로 쓴 글', light: true,
+    palette: {
+      background: '#F1E9D8', foreground: '#2A2520', cursor: '#9B2B22', selection: '#9B2B2233',
+      userBlock: '#E6D9BE', userBlockHover: '#DDCDAE',
+      ansi: {
+        black: '#2A2520', red: '#9B2B22', green: '#4C6A35', yellow: '#86631A', blue: '#2E4C6C', magenta: '#7A3A5A', cyan: '#2D6765', white: '#6A6158',
+        brightBlack: '#5C534A', brightRed: '#B5372C', brightGreen: '#5C7E42', brightYellow: '#A27A22', brightBlue: '#3B6188', brightMagenta: '#91456C', brightCyan: '#377E7B', brightWhite: '#877E74'
+      }
+    },
+    fonts: [], cursorStyle: 'block', padding: { top: 14, right: 12, bottom: 14, left: 20 }
+  },
+  pixelCat: {
+    id: 'pixelCat', name: '픽셀 고양이', hint: '레트로 게임 화면과 고양이 한 마리', light: false,
+    palette: {
+      background: '#1D192C', foreground: '#E8E3F5', cursor: '#F2D16B', selection: '#7B6BB066',
+      userBlock: '#2F2847', userBlockHover: '#3A3256',
+      ansi: {
+        black: '#3A3352', red: '#F27C8A', green: '#8BD49C', yellow: '#F2D16B', blue: '#7FA8F0', magenta: '#C59AF2', cyan: '#7FD8E0', white: '#CFC8E3',
+        brightBlack: '#6A6188', brightRed: '#FF9DA8', brightGreen: '#A8EBB7', brightYellow: '#FFE08F', brightBlue: '#A3C2FF', brightMagenta: '#DAB8FF', brightCyan: '#A3EEF3', brightWhite: '#F5F2FF'
+      }
+    },
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 18, right: 18, bottom: 42, left: 20 }
+  },
+  garden: {
+    id: 'garden', name: '터미널 정원', hint: '흙과 새싹이 자라는 화면', light: false,
+    palette: {
+      background: '#1D2B20', foreground: '#EFE6CF', cursor: '#B5D98A', selection: '#7FA65A55',
+      userBlock: '#2A3D2C', userBlockHover: '#334A35',
+      ansi: {
+        black: '#3B4A3B', red: '#E58A73', green: '#9CCB6E', yellow: '#E8C86A', blue: '#86B3D1', magenta: '#D69BC0', cyan: '#80C7B5', white: '#D6CFB8',
+        brightBlack: '#6B7B66', brightRed: '#F2A48F', brightGreen: '#B5E08A', brightYellow: '#F5DA85', brightBlue: '#A3C9E3', brightMagenta: '#E8B5D4', brightCyan: '#9EDCCB', brightWhite: '#FAF4E2'
+      }
+    },
+    fonts: [], cursorStyle: 'underline', padding: { top: 14, right: 30, bottom: 48, left: 18 }
+  },
+  doodle: {
+    id: 'doodle', name: '공책 낙서', hint: '줄 공책에 볼펜으로 쓴 글', light: true,
+    palette: {
+      background: '#FAF8F1', foreground: '#1E3A8F', cursor: '#1E3A8F', selection: '#F5E04A66',
+      userBlock: '#FFF3A8', userBlockHover: '#FBEA85',
+      ansi: {
+        black: '#2B2B33', red: '#C0392B', green: '#2E7D4F', yellow: '#9A7A0A', blue: '#1E3A8F', magenta: '#7B3FA0', cyan: '#1F7A8C', white: '#5E6470',
+        brightBlack: '#565C68', brightRed: '#D94A3B', brightGreen: '#3A9663', brightYellow: '#B38F12', brightBlue: '#2F55B8', brightMagenta: '#9450BD', brightCyan: '#2793A8', brightWhite: '#7A808C'
+      }
+    },
+    fonts: [], cursorStyle: 'bar', padding: { top: 12, right: 14, bottom: 12, left: 50 }
+  },
+  voxelCave: {
+    id: 'voxelCave', name: '블록 동굴', hint: '돌 블록과 빛나는 광석', light: false,
+    palette: {
+      background: '#161A1F', foreground: '#F4F4F4', cursor: '#F4F4F4', selection: '#5FA8FF55',
+      userBlock: '#262C33', userBlockHover: '#2F363E',
+      ansi: {
+        black: '#3C424A', red: '#FF6B5E', green: '#7CDB5A', yellow: '#FFD24A', blue: '#5FA8FF', magenta: '#D58BFF', cyan: '#5FE3E8', white: '#C9CDD2',
+        brightBlack: '#6E757E', brightRed: '#FF8F85', brightGreen: '#9BEF7A', brightYellow: '#FFE17A', brightBlue: '#8CC2FF', brightMagenta: '#E4AEFF', brightCyan: '#8CF0F3', brightWhite: '#FFFFFF'
+      }
+    },
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 24, right: 26, bottom: 38, left: 26 }
+  },
+  pixelNight: {
+    id: 'pixelNight', name: '픽셀 밤하늘', hint: '별이 뜬 밤하늘과 대화 상자', light: false,
+    palette: {
+      background: '#1A2233', foreground: '#F1F3F7', cursor: '#FFD866', selection: '#FFB86A44',
+      userBlock: '#2A3550', userBlockHover: '#33405F',
+      ansi: {
+        black: '#3A4458', red: '#FF7A59', green: '#8EE06B', yellow: '#FFD866', blue: '#7FB2FF', magenta: '#D59CFF', cyan: '#6FE3E0', white: '#C8CED9',
+        brightBlack: '#6C7690', brightRed: '#FF9E80', brightGreen: '#AEF08E', brightYellow: '#FFE594', brightBlue: '#A6CAFF', brightMagenta: '#E4BEFF', brightCyan: '#97EFEC', brightWhite: '#FFFFFF'
+      }
+    },
+    fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 26, right: 26, bottom: 40, left: 26 }
+  }
+}
+
+/** 설정 화면의 카드 순서 */
+export const SKIN_LIST: SkinDef[] = TERMINAL_SKIN_IDS.map((id) => SKINS[id])
+
+/** 설정값을 스킨으로. 모르는 값이면 기본 스킨 */
+export function skinOf(id: unknown): SkinDef {
+  return isTerminalSkin(id) ? SKINS[id] : SKINS.default
+}
+
+/**
+ * 스킨 색으로 xterm 테마를 만든다. 기본 스킨(palette 없음)이면 null(앱 테마 색을 읽어 쓴다).
+ * 바탕은 같은 색을 완전히 투명하게(#RRGGBB00) 넘긴다: xterm 은 글자 대비를 RGB 로만 계산하므로
+ * minimumContrastRatio 는 스킨 바탕색 기준으로 그대로 맞고, 화면에는 뒤의 장식이 비친다.
+ */
+export function skinTheme(skin: SkinDef): ITheme | null {
+  const p = skin.palette
+  if (!p) return null
+  const theme: ITheme = {
+    background: `${p.background}00`,
+    foreground: p.foreground,
+    cursor: p.cursor,
+    cursorAccent: p.background,
+    selectionBackground: p.selection,
+    selectionInactiveBackground: p.selection
+  }
+  for (const key of ANSI_KEYS) theme[key] = p.ansi[key]
+  return theme
+}
+
+/** 스킨 글꼴을 기본 터미널 글꼴 앞에 붙인다 */
+export function skinFont(skin: SkinDef, fallback: string): string {
+  if (skin.fonts.length === 0) return fallback
+  return [...skin.fonts.map((f) => `"${f}"`), fallback].join(', ')
+}
+
+/** Claude Code 입력 블록 배경(평소·마우스 올림)의 원래 색 → 스킨 색 규칙. 기본 스킨이면 null(앱 테마 규칙을 쓴다) */
+export function skinRecolorRules(skin: SkinDef): RecolorRule[] | null {
+  const p = skin.palette
+  if (!p) return null
+  const base = hexToSgr(p.userBlock)
+  const hover = hexToSgr(p.userBlockHover)
+  // Claude Code 가 어두운 테마·밝은 테마에서 쓰는 입력 블록 배경(terminalRecolor.ts 의 USER_BLOCK_VARS 와 같은 값)
+  return [
+    { from: '55;55;55', to: base }, { from: '240;240;240', to: base }, { from: '220;220;220', to: base },
+    { from: '70;70;70', to: hover }, { from: '252;252;252', to: hover }, { from: '232;232;232', to: hover }
+  ].filter((r) => r.to !== '')
+}

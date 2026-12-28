@@ -1,0 +1,17 @@
+/*
+ * 스킨 공통 CSS(전역). 스킨 색의 원천이라 색 값을 직접 둔다.
+ * 글꼴 파일을 앱에 넣게 되면 여기(또는 skinFonts.css)에 @font-face 를 두고 skins.ts 의 fonts 에 이름을 쓴다.
+ */
+
+/* 반응 효과를 끄거나 시스템이 "동작 줄이기"면 장식의 움직임을 모두 멈춘다 */
+.skin-decor.still *, .skin-decor.still { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .skin-decor, .skin-decor * { animation: none !important; transition: none !important; }
+}
+
+/* 블록 동굴: 굵직한 흰 글자에 블록 그림자 */
+.term-wrap.skin-voxelCave .xterm-rows { text-shadow: 1px 1px 0 rgba(0, 0, 0, .65); }
+/* 픽셀 밤하늘: 대화 상자 글자에 옅은 그림자 */
+.term-wrap.skin-pixelNight .xterm-rows { text-shadow: 1px 1px 0 rgba(0, 0, 0, .45); }
+/* 스킨이 그린 바탕이 비치도록 xterm 의 검은 바탕을 비운다(색은 테마의 투명 바탕이 정한다) */
+.term-wrap.skinned .xterm, .term-wrap.skinned .xterm .xterm-viewport { background-color: transparent; }

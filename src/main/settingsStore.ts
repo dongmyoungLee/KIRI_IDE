@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync, renameSync, copyFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { DEFAULT_SETTINGS, deepMerge, dropRetiredSettings, type DeepPartial, type Settings } from '@shared/settings'
+import { DEFAULT_SETTINGS, deepMerge, dropRetiredSettings, normalizeSettings, type DeepPartial, type Settings } from '@shared/settings'
 
 export class SettingsStore {
   private cache: Settings | null = null
@@ -12,7 +12,7 @@ export class SettingsStore {
     if (existsSync(this.file)) {
       try {
         const parsed = dropRetiredSettings(JSON.parse(readFileSync(this.file, 'utf8'))) as DeepPartial<Settings>
-        loaded = deepMerge(DEFAULT_SETTINGS, parsed)
+        loaded = normalizeSettings(deepMerge(DEFAULT_SETTINGS, parsed))
       } catch (e: unknown) {
         console.error('settings.json 을 읽지 못해 기본값으로 시작합니다', e)
         try { copyFileSync(this.file, this.file + '.bak') } catch (be: unknown) { console.error(be) }
@@ -23,7 +23,7 @@ export class SettingsStore {
   }
 
   update(patch: DeepPartial<Settings>): Settings {
-    const next = deepMerge(this.load(), patch)
+    const next = normalizeSettings(deepMerge(this.load(), patch))
     try {
       mkdirSync(dirname(this.file), { recursive: true })
       const tmp = this.file + '.tmp'

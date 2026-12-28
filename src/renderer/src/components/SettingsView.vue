@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { PublicSettings, SettingsPatch } from '@shared/ipc'
-import { DEFAULT_DB_ENV_NAME, TODO_TIMEOUT_RANGE, envNameError, type ThemeMode, type TodoFailurePolicy } from '@shared/settings'
+import { DEFAULT_DB_ENV_NAME, TODO_TIMEOUT_RANGE, envNameError, type TerminalSkinId, type ThemeMode, type TodoFailurePolicy } from '@shared/settings'
 import { FONT_SIZE_RANGE, type ShellKind } from '@shared/terminal'
 import { patternsFromText } from '@shared/runtimeFiles'
 import { useSettings } from '@/stores/settings'
 import ClaudeAccounts from './ClaudeAccounts.vue'
+import { SKIN_LIST } from '@/terminalSkins/skins'
+import { SKIN_THUMBS } from '@/terminalSkins/thumbs'
 
 interface Field {
   id: string
@@ -242,6 +244,17 @@ function setShell(value: ShellKind): void {
   if (value !== shell.value) void settings.update({ terminal: { defaultShell: value } })
 }
 
+// ── 터미널 스킨: 누르면 바로 모든 터미널에 적용된다 ──
+const skin = computed<TerminalSkinId>(() => settings.data?.terminal.skin ?? 'default')
+const skinEffects = computed(() => settings.data?.terminal.skinEffects ?? true)
+const skinSounds = computed(() => settings.data?.terminal.skinSounds ?? false)
+function setSkin(value: TerminalSkinId): void {
+  if (value !== skin.value) void settings.update({ terminal: { skin: value } })
+}
+function setSkinFlag(key: 'skinEffects' | 'skinSounds', e: Event): void {
+  void settings.update({ terminal: { [key]: (e.target as HTMLInputElement).checked } })
+}
+
 const todo = computed(() => settings.data?.todo ?? null)
 function setFailurePolicy(value: TodoFailurePolicy): void {
   if (value !== todo.value?.onFailure) void settings.update({ todo: { onFailure: value } })
@@ -375,6 +388,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               >{{ s.label }}</button>
             </div>
           </div>
+          <div class="line top">
+            <span id="lab-skin" class="lab">터미널 스킨</span>
+            <div class="skins" role="radiogroup" aria-labelledby="lab-skin">
+              <button
+                v-for="k in SKIN_LIST"
+                :key="k.id"
+                class="skin"
+                :class="{ on: skin === k.id }"
+                type="button"
+                role="radio"
+                :aria-checked="skin === k.id"
+                :title="k.hint"
+                @click="setSkin(k.id)"
+              >
+                <img v-if="SKIN_THUMBS[k.id]" class="skin-img" :src="SKIN_THUMBS[k.id]" alt="" draggable="false" />
+                <span v-else class="skin-img skin-plain" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="skin-name">{{ k.name }}</span>
+              </button>
+            </div>
+          </div>
+          <p class="msg note">미리보기는 분위기 시안입니다. 터미널 안의 글은 그대로 두고 색·글꼴과 둘레 장식만 바뀝니다.</p>
+          <div class="line">
+            <span class="lab">반응</span>
+            <label class="chk"><input class="cbx" type="checkbox" :checked="skinEffects" @change="setSkinFlag('skinEffects', $event)" /><span>스킨 반응 효과</span></label>
+            <label class="chk"><input class="cbx" type="checkbox" :checked="skinSounds" @change="setSkinFlag('skinSounds', $event)" /><span>스킨 효과음</span></label>
+          </div>
         </template>
 
         <template v-if="sec.id === 'todo' && todo">
@@ -467,6 +506,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .line.top .lab { padding-top: 6px; }
 .inp.area { height: auto; padding: 6px 10px; line-height: 1.6; resize: vertical; }
 .chk { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+
+.skins { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.skin {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--bd2); border-radius: var(--r);
+  text-align: left; transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.skin:hover { background: var(--hover); }
+.skin:active { background: var(--press); }
+.skin.on { border-color: var(--ac); background: var(--ti-neu); box-shadow: 0 0 0 1px var(--ac); }
+.skin-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--r) - 2px); }
+.skin-plain { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 12px; background: var(--term-bg); border: 1px solid var(--bd); }
+.skin-plain i { display: block; height: 4px; border-radius: 2px; background: var(--term-fg); opacity: .5; }
+.skin-plain i:nth-child(1) { width: 70%; }
+.skin-plain i:nth-child(2) { width: 45%; background: var(--term-green); }
+.skin-plain i:nth-child(3) { width: 58%; }
+.skin-name { font-size: var(--fss); color: var(--t1); font-weight: 500; }
+.skin.on .skin-name { font-weight: 600; }
+.line .chk + .chk { margin-left: 16px; }
 
 .seg { display: inline-flex; border: 1px solid var(--bd2); border-radius: var(--r); overflow: hidden; }
 .seg-btn {

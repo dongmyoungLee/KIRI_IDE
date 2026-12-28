@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Terminal } from '@xterm/xterm'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { FONT_SIZE_RANGE, freshPart, type TerminalChunk, type TerminalInfo } from '@shared/terminal'
@@ -14,6 +14,11 @@ import { appShortcut, clipboardKey, terminalShortcut, zoomKey, zoomedSize, type 
 import { readTerminalFont, readTerminalTheme } from '@/terminalTheme'
 import { urlLinkProvider } from '@/terminalLinks'
 import { readRecolorRules, recolor, type RecolorRule } from '@/terminalRecolor'
+import SkinDecor from '@/terminalSkins/SkinDecor.vue'
+import { skinFont, skinOf, skinRecolorRules, skinTheme, type SkinDef } from '@/terminalSkins/skins'
+import { SkinActivity, isTypingData, type SkinEvent } from '@/terminalSkins/activity'
+import { playSkinSound } from '@/terminalSkins/sounds'
+import type { SkinFx } from '@/terminalSkins/fx'
 
 /** 터미널 하나의 화면. 탭을 바꿔도 없애지 않고 숨기기만 하므로 내용과 스크롤 위치가 유지된다. */
 // plain: 끝났을 때의 "다시 시작" 줄을 보이지 않는다(로그인 창처럼 한 번 쓰고 닫는 터미널)
@@ -70,6 +75,58 @@ function waitNewline(ms: number): void {
   newlineTimer = setTimeout(sendNewline, ms)
 }
 
+/* ── 터미널 스킨: 색·글꼴·커서와 둘레 장식. 바뀌면 다시 켜지 않고 바로 적용한다 ── */
+const skin = computed<SkinDef>(() => skinOf(settings.data?.terminal.skin))
+const reducedMotion = ref(false)
+let motionQuery: MediaQueryList | null = null
+function onMotionChange(e: MediaQueryListEvent): void {
+  reducedMotion.value = e.matches
+}
+/** 반응 효과를 보일지(설정이 켜져 있고 시스템이 "동작 줄이기"가 아닐 때) */
+const effects = computed(() => skin.value.palette !== null && (settings.data?.terminal.skinEffects ?? true) && !reducedMotion.value)
+const fx = reactive<SkinFx>({ type: 0, enter: 0, responding: false, done: 0, cursorTop: 0 })
+/** 글 한 줄의 높이(px). 줄 공책처럼 줄에 맞춰 그리는 장식이 쓴다. 아직 모르면 0 */
+const cellH = ref(0)
+const wrapStyle = computed<Record<string, string>>(() => {
+  const p = skin.value.padding
+  const style: Record<string, string> = { '--pt': `${p.top}px`, '--pr': `${p.right}px`, '--pb': `${p.bottom}px`, '--pl': `${p.left}px` }
+  if (cellH.value > 0) style['--cell-h'] = `${cellH.value}px`
+  return style
+})
+
+function themeNow(): ITheme {
+  return skinTheme(skin.value) ?? readTerminalTheme()
+}
+function fontNow(): string {
+  return skinFont(skin.value, readTerminalFont())
+}
+function recolorNow(): RecolorRule[] {
+  return skinRecolorRules(skin.value) ?? readRecolorRules()
+}
+
+/** 글 한 줄의 높이를 화면에서 잰다(xterm 이 줄마다 높이를 정해 둔다) */
+function measureCell(): void {
+  const row = host.value?.querySelector<HTMLElement>('.xterm-rows > div')
+  const h = row?.getBoundingClientRect().height ?? 0
+  if (h > 0 && Math.abs(h - cellH.value) > 0.01) cellH.value = h
+}
+
+function onSkinEvent(e: SkinEvent): void {
+  if (e === 'type') fx.type++
+  else if (e === 'enter') {
+    fx.cursorTop = term ? term.buffer.active.cursorY * cellH.value : 0
+    fx.enter++
+  } else if (e === 'respondStart') fx.responding = true
+  else if (e === 'respondEnd') fx.responding = false
+  else fx.done++
+  // 효과음: 스킨을 쓰고, 설정이 켜져 있고, 이 터미널이 보일 때만(뒤에 숨은 탭이 소리를 내지 않게)
+  if (skin.value.palette === null || !props.visible || !(settings.data?.terminal.skinSounds ?? false)) return
+  if (e === 'type') playSkinSound('click')
+  else if (e === 'enter') playSkinSound('chime')
+  else if (e === 'done') playSkinSound(skin.value.id === 'pixelNight' ? 'jingle' : 'chime')
+}
+const activity = new SkinActivity(onSkinEvent)
+
 function fontSize(): number {
   const n = settings.data?.terminal.fontSize ?? 13
   return Number.isFinite(n) ? Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, n)) : 13
@@ -94,6 +151,7 @@ function refit(): void {
   if (!term || !fit || !el || el.clientWidth === 0 || el.clientHeight === 0) return
   try {
     fit.fit()
+    measureCell()
   } catch (e: unknown) {
     console.error('터미널 크기를 맞추지 못했습니다', e)
   }
@@ -178,6 +236,10 @@ function onKey(e: KeyboardEvent): boolean {
     }
     return false
   }
+  // Enter(보내기): 스킨 반응 효과에 알린다(조합 중인 Enter 는 글자 확정이라 뺀다)
+  if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && e.keyCode !== 229 && props.info.state === 'running') {
+    activity.submitted()
+  }
   // Enter(보내기): 붙여 넣은 이미지 미리보기를 비운다
   if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && pasted.value.length > 0) {
     pasted.value = []
@@ -210,7 +272,9 @@ let recolorRules: RecolorRule[] = []
 function write(chunk: TerminalChunk): void {
   const part = freshPart(pos, chunk)
   pos = Math.max(pos, chunk.offset + chunk.data.length)
-  if (part !== '') term?.write(recolor(part, recolorRules))
+  if (part === '') return
+  term?.write(recolor(part, recolorRules))
+  activity.output()
 }
 
 /** 처음 보일 때 한 번: 화면을 만들고 지금까지의 출력을 되살린 뒤 실시간 출력을 잇는다 */
@@ -228,15 +292,16 @@ async function open(): Promise<void> {
     }
     if (disposed || !host.value) return
 
-    recolorRules = readRecolorRules()
+    recolorRules = recolorNow()
     const t = new Terminal({
-      fontFamily: readTerminalFont(),
+      fontFamily: fontNow(),
       fontSize: size,
       fontWeightBold: '600',
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 10000,
-      theme: readTerminalTheme(),
+      theme: themeNow(),
+      cursorStyle: skin.value.cursorStyle,
       // 흐린 글자·색 배경 위 글자도 읽히도록 글자색 대비를 자동으로 올린다
       minimumContrastRatio: 4.5,
       // 프로그램이 직접 건 링크(OSC 8): Ctrl+클릭으로 연다
@@ -252,6 +317,7 @@ async function open(): Promise<void> {
     t.registerLinkProvider(urlLinkProvider(t, openLink))
     t.onData((data) => {
       if (props.info.state === 'running') window.api.writeTerminal(id, data)
+      if (isTypingData(data)) activity.typed()
       // 조합이 끝나 확정된 글자가 나갔으면 기다리던 줄바꿈을 그 뒤에 보낸다
       if (newlineWaiting && !composing) sendNewline()
     })
@@ -344,7 +410,18 @@ function switchHere(): void {
 
 // 앱 테마가 바뀌면 열려 있는 터미널의 색도 바꾼다(문서의 data-theme 이 바뀐 뒤에 읽는다)
 watch(() => settings.resolvedTheme, () => {
-  if (term) term.options.theme = readTerminalTheme()
+  // 스킨은 제 색이 있으므로 기본 스킨일 때만 앱 테마를 따른다
+  if (term && skin.value.palette === null) term.options.theme = readTerminalTheme()
+}, { flush: 'post' })
+
+// 스킨을 바꾸면 열려 있는 터미널에 바로 적용한다. 여백이 바뀌어 화면 크기가 달라지므로(ResizeObserver 도 잡지만) 한 번 더 맞춘다
+watch(skin, (s) => {
+  if (!term) return
+  term.options.theme = themeNow()
+  term.options.fontFamily = fontNow()
+  term.options.cursorStyle = s.cursorStyle
+  recolorRules = recolorNow()
+  void nextTick(scheduleFit)
 }, { flush: 'post' })
 
 watch(fontSize, (size) => {
@@ -354,12 +431,17 @@ watch(fontSize, (size) => {
 })
 
 onMounted(() => {
+  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  reducedMotion.value = motionQuery.matches
+  motionQuery.addEventListener('change', onMotionChange)
   if (props.visible) void open()
 })
 
 onBeforeUnmount(() => {
   disposed = true
   if (newlineTimer !== undefined) clearTimeout(newlineTimer)
+  activity.dispose()
+  motionQuery?.removeEventListener('change', onMotionChange)
   detach()
   observer?.disconnect()
   if (frame !== 0) cancelAnimationFrame(frame)
@@ -375,7 +457,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="term-pane">
-    <div class="term-wrap" @contextmenu.prevent="paste" @paste.capture="onPaste" @wheel.capture="onWheel">
+    <div
+      class="term-wrap"
+      :class="[`skin-${skin.id}`, { skinned: skin.palette !== null }]"
+      :style="wrapStyle"
+      @contextmenu.prevent="paste"
+      @paste.capture="onPaste"
+      @wheel.capture="onWheel"
+    >
+      <SkinDecor :skin="skin.id" :fx="fx" :effects="effects" />
       <div ref="host" class="term-host"></div>
       <div v-if="pasted.length > 0" class="pasted" aria-label="붙여 넣은 이미지">
         <button v-for="(p, i) in pasted" :key="p.path" class="pasted-img" type="button" :title="`${p.path} (눌러서 크게 보기)`" @click="viewing = p">
@@ -415,9 +505,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .term-pane { height: 100%; display: grid; grid-template-rows: 1fr auto; min-height: 0; min-width: 0; background: var(--term-bg); }
-.term-wrap { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
-/* 크기 맞춤이 안쪽 여백을 계산에 넣지 못하므로 여백은 위치로 준다. 내용 높이에 끌려가지 않게 절대 위치로 둔다. */
-.term-host { position: absolute; inset: 8px 4px 8px 12px; overflow: hidden; }
+.term-wrap { position: relative; min-height: 0; min-width: 0; overflow: hidden; isolation: isolate; }
+/*
+ * 크기 맞춤이 안쪽 여백을 계산에 넣지 못하므로 여백은 위치로 준다. 내용 높이에 끌려가지 않게 절대 위치로 둔다.
+ * 여백은 스킨이 정한다(--pt 등, 기본 스킨은 8px 4px 8px 12px). 스킨 장식(z-index 없음)보다 위, 붙여 넣은 이미지(5)보다 아래.
+ */
+.term-host { position: absolute; inset: var(--pt) var(--pr) var(--pb) var(--pl); overflow: hidden; z-index: 1; }
 .term-ended {
   display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); border-top: 1px solid var(--bd);
   color: var(--t2); font-size: var(--fss);
