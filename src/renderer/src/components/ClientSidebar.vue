@@ -4,7 +4,7 @@ import {
   ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuSeparator, ContextMenuTrigger,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger
 } from 'reka-ui'
-import { Ellipsis, ListTodo, SquareTerminal, Star } from 'lucide-vue-next'
+import { Ellipsis, ListTodo, PanelLeftClose, SquareTerminal, Star } from 'lucide-vue-next'
 import BrandArt from './BrandArt.vue'
 import type { ClientSummary } from '@shared/client'
 import { SERVICE_IDS, serviceLabel } from '@shared/server'
@@ -20,7 +20,7 @@ import { useSwitch } from '@/stores/switch'
 import { useTodos } from '@/stores/todos'
 import { buildSections, flattenSections } from '@/clientList'
 
-const emit = defineEmits<{ 'open-settings': [] }>()
+const emit = defineEmits<{ 'open-settings': []; collapse: [] }>()
 
 const clients = useClients()
 const servers = useServers()
@@ -214,6 +214,9 @@ async function doDelete(): Promise<void> {
         spellcheck="false"
         @keydown="onFilterKey"
       />
+      <button class="fold" type="button" aria-label="업체 목록 접기" title="업체 목록 접기 (Ctrl+B)" :aria-expanded="true" @click="emit('collapse')">
+        <PanelLeftClose :size="16" aria-hidden="true" />
+      </button>
     </div>
 
     <div v-if="clients.error" class="err-banner" role="alert">{{ clients.error }}</div>
@@ -368,9 +371,14 @@ async function doDelete(): Promise<void> {
 
 <style scoped>
 .side { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.filter { padding: 8px 8px 0; flex: none; }
+.filter { padding: 8px 8px 0; flex: none; display: flex; gap: 4px; align-items: center; }
+.fold {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: var(--r); color: var(--t2);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.fold:hover { background: var(--hover); color: var(--t1); }
 .filter-in {
-  width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: var(--r);
+  flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--bd2); border-radius: var(--r);
   background: transparent; font-size: 14px;
 }
 .filter-in::placeholder { color: var(--t3); }

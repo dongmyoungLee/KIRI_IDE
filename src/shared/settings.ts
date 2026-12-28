@@ -13,7 +13,7 @@ export interface Settings {
   mysql: { host: string; port: number; user: string; database: string; passwordEnc: string }
   tools: { mysql: string; mysqldump: string; git: string }
   defaults: { frontend: ServiceDefaults; backend: ServiceDefaults }
-  layout: { sidebarWidth: number; bottomHeight: number; bottomCollapsed: boolean; todoWidth: number }
+  layout: { sidebarWidth: number; sidebarCollapsed: boolean; bottomHeight: number; bottomCollapsed: boolean; todoWidth: number }
   /**
    * 터미널 탭. claudeCommand 는 Claude 탭이 기본 셸 안에서 실행할 명령어
    *   skin: 터미널 스킨(색·글꼴·둘레 장식). 'default' 는 앱 테마 색을 그대로 쓴다
@@ -86,7 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
     frontend: { path: '', command: 'npm run serve', cwd: '.', url: 'http://localhost:8080' },
     backend: { path: '', command: 'npm run dev', cwd: '.', url: 'http://localhost:3000' }
   },
-  layout: { sidebarWidth: 264, bottomHeight: 240, bottomCollapsed: false, todoWidth: 780 },
+  layout: { sidebarWidth: 264, sidebarCollapsed: false, bottomHeight: 240, bottomCollapsed: false, todoWidth: 780 },
   terminal: { claudeCommand: 'claude --dangerously-skip-permissions', defaultShell: 'powershell', fontSize: 13, skin: 'default', skinEffects: true, skinSounds: false },
   todo: { command: '', switchDb: false, startServers: false, onFailure: 'stop', timeoutMin: 30 },
   claude: { accounts: [], activeAccount: 'default', collectUsage: true },

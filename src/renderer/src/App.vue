@@ -29,6 +29,7 @@ import ClaudeInstallDialog from '@/components/ClaudeInstallDialog.vue'
 import StatusLine from '@/components/StatusLine.vue'
 import ClaudeSwitchDialog from '@/components/ClaudeSwitchDialog.vue'
 import { logRevealCount } from '@/logPanel'
+import { PanelLeftOpen } from 'lucide-vue-next'
 
 const SIDEBAR_RANGE = { min: 200, max: 420 }
 const BOTTOM_RANGE = { min: 120, max: 560 }
@@ -46,7 +47,11 @@ const dumps = useDumps()
 // 드래그 중에는 화면 상태만 바꾸고, 드래그가 끝났을 때 한 번만 저장한다.
 const sidebarWidth = ref(264)
 const bottomHeight = ref(240)
-const sidebarOpen = ref(true)
+/** 업체 목록 접기: 껐다 켜도 기억한다 */
+const sidebarOpen = computed(() => !(settings.data?.layout.sidebarCollapsed ?? false))
+function toggleSidebar(): void {
+  void settings.update({ layout: { sidebarCollapsed: sidebarOpen.value } })
+}
 const showSettings = ref(false)
 const paletteOpen = ref(false)
 /** 업체 목록을 읽은 뒤에도 선택된 업체가 없으면 시작 화면을 보여 준다 */
@@ -86,7 +91,7 @@ function bottomDrag(delta: number): void { bottomHeight.value = clamp(startValue
 function bottomEnd(): void { void settings.update({ layout: { bottomHeight: bottomHeight.value } }) }
 
 const bodyStyle = computed(() => ({
-  gridTemplateColumns: sidebarOpen.value ? `${sidebarWidth.value}px 4px 1fr` : '1fr'
+  gridTemplateColumns: sidebarOpen.value ? `${sidebarWidth.value}px 4px 1fr` : '40px 1fr'
 }))
 const mainStyle = computed(() => ({
   gridTemplateRows: bottomCollapsed.value ? '1fr var(--bth)' : `1fr 4px ${bottomHeight.value}px`
@@ -102,7 +107,7 @@ function onKey(e: KeyboardEvent): void {
   if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return
   if (e.code === 'KeyB') {
     e.preventDefault()
-    sidebarOpen.value = !sidebarOpen.value
+    if (!e.repeat) toggleSidebar()
   } else if (e.code === 'KeyK') {
     e.preventDefault()
     openPalette()
@@ -189,9 +194,15 @@ watchEffect(() => { document.documentElement.dataset.theme = settings.resolvedTh
     </div>
     <div class="body" :style="bodyStyle">
       <template v-if="sidebarOpen">
-        <ClientSidebar @open-settings="showSettings = true" />
+        <ClientSidebar @open-settings="showSettings = true" @collapse="toggleSidebar" />
         <Splitter direction="vertical" label="업체 목록 너비 조절" @start="sidebarStart" @drag="sidebarDrag" @end="sidebarEnd" />
       </template>
+      <div v-else class="rail">
+        <button class="rail-btn" type="button" aria-label="업체 목록 펼치기" title="업체 목록 펼치기 (Ctrl+B)" :aria-expanded="false" @click="toggleSidebar">
+          <PanelLeftOpen :size="16" aria-hidden="true" />
+        </button>
+        <span class="rail-cur" :title="sw.active ? `현재 업체: ${sw.active}` : ''">{{ sw.active }}</span>
+      </div>
       <div class="main" :style="mainStyle">
         <div class="work">
           <SwitchPanel v-if="showSwitchPanel" />
@@ -247,6 +258,19 @@ watchEffect(() => { document.documentElement.dataset.theme = settings.resolvedTh
 .notice.err { background: var(--ti-err); color: var(--err); }
 .notice .btn { height: 26px; padding: 0 12px; margin-left: auto; flex: none; }
 .body { display: grid; min-height: 0; position: relative; }
+.rail {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px;
+  border-right: 1px solid var(--bd); min-height: 0; overflow: hidden;
+}
+.rail-btn {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r); color: var(--t2);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.rail-btn:hover { background: var(--hover); color: var(--t1); }
+.rail-cur {
+  writing-mode: vertical-rl; text-orientation: upright; font-size: 12.5px; font-weight: 600; color: var(--run);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 60%;
+}
 .main { display: grid; background: var(--panel); min-height: 0; min-width: 0; }
 .work { min-height: 0; min-width: 0; display: grid; }
 </style>
