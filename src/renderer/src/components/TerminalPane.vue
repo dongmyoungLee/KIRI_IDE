@@ -87,12 +87,14 @@ function onMotionChange(e: MediaQueryListEvent): void {
 }
 /** 반응 효과를 보일지(설정이 켜져 있고 시스템이 "동작 줄이기"가 아닐 때) */
 /*
- * KIRI 인트로: 앱을 켠 뒤 처음 화면에 보이는 실행 중인 Claude 탭에 한 번만 띄운다.
- * 설정에서 껐거나 움직임 줄이기를 켰으면 띄우지 않는다.
+ * KIRI 인트로: 앱을 켠 뒤 처음 화면에 보이는 Claude 탭에 한 번만 띄운다.
+ * 되살린 탭(waiting)도 이어 열기 전에 지난 화면이 먼저 보이지 않도록, 탭이 처음 그려지는 순간부터 덮는다.
+ * 설정을 아직 못 읽었으면 켜진 것으로 보고 띄웠다가, 읽어 보니 꺼져 있으면 바로 걷는다.
+ * 움직임 줄이기를 켰으면 띄우지 않는다.
  */
 const showIntro = ref(false)
 watch(
-  () => props.visible && props.info.kind === 'claude' && !props.plain && props.info.state === 'running' && settings.data !== null,
+  () => props.visible && props.info.kind === 'claude' && !props.plain && props.info.state !== 'exited',
   (ready) => {
     if (!ready || settings.data?.terminal.claudeIntro === false) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -100,6 +102,7 @@ watch(
   },
   { immediate: true }
 )
+watch(() => settings.data?.terminal.claudeIntro, (on) => { if (on === false) showIntro.value = false })
 const effects = computed(() => skin.value.palette !== null && (settings.data?.terminal.skinEffects ?? true) && !reducedMotion.value)
 const fx = reactive<SkinFx>({ type: 0, enter: 0, responding: false, done: 0, cursorX: 0, cursorY: 0 })
 /** 글 한 줄의 높이(px). 줄 공책처럼 줄에 맞춰 그리는 장식이 쓴다. 아직 모르면 0 */
