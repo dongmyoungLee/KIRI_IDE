@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { TERMINAL_SKIN_IDS } from '@shared/settings'
 import { ANSI_KEYS, SKINS, SKIN_LIST, USER_BLOCK_HOVER_INDEX, USER_BLOCK_INDEX, skinFont, skinOf, skinRecolorRules, skinTheme } from '../src/renderer/src/terminalSkins/skins'
 import { recolor } from '../src/renderer/src/terminalRecolor'
+import { fxStyleOf } from '../src/renderer/src/terminalSkins/fxStyle'
 
 const HEX6 = /^#[0-9A-F]{6}$/i
 const HEX6_8 = /^#[0-9A-F]{6}([0-9A-F]{2})?$/i
@@ -30,6 +31,28 @@ describe('터미널 스킨 목록', () => {
       for (const c of [p.background, p.foreground, p.cursor, p.userBlock, p.userBlockHover]) expect(c).toMatch(HEX6)
       expect(p.selection).toMatch(HEX6_8)
       for (const k of ANSI_KEYS) expect(p.ansi[k]).toMatch(HEX6)
+    }
+  })
+  it('새 스킨 넷(카페·한옥·수족관·레트로)도 색과 반응 모양을 갖췄다', () => {
+    for (const id of ['rainCafe', 'hanokNight', 'aquarium', 'retroOs'] as const) {
+      expect(SKINS[id].palette).not.toBeNull()
+      expect(fxStyleOf(id)?.working).toBeTruthy()
+    }
+    expect(SKINS.hanokNight.light).toBe(true)
+    expect(SKINS.retroOs.palette?.background).toBe('#000000')
+  })
+  it('기본이 아닌 스킨은 모두 반응 모양이 있다', () => {
+    for (const s of SKIN_LIST) expect(fxStyleOf(s.id) === null).toBe(s.id === 'default')
+  })
+  it('글자색은 스킨 바탕에서 충분히 읽힌다(대비 7 이상)', () => {
+    const lum = (hex: string): number => {
+      const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4))
+      return .2126 * ch[0] + .7152 * ch[1] + .0722 * ch[2]
+    }
+    for (const s of SKIN_LIST) {
+      if (!s.palette) continue
+      const [a, b] = [lum(s.palette.foreground), lum(s.palette.background)].sort((x, y) => y - x)
+      expect((a + .05) / (b + .05), s.id).toBeGreaterThanOrEqual(7)
     }
   })
 })

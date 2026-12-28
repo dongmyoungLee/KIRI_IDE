@@ -132,6 +132,54 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
       }
     },
     fonts: PIXEL_FONTS, cursorStyle: 'block', padding: { top: 42, right: 36, bottom: 50, left: 36 }
+  },
+  rainCafe: {
+    id: 'rainCafe', name: '비 오는 카페', hint: '빗방울 흐르는 카페 창가', light: false,
+    palette: {
+      background: '#1A1C22', foreground: '#EDE4D6', cursor: '#F2B66B', selection: '#F2B66B44',
+      userBlock: '#2C2A2C', userBlockHover: '#363335',
+      ansi: {
+        black: '#3E3A3A', red: '#E8836B', green: '#9FCB7E', yellow: '#E8BE6A', blue: '#7FB0D6', magenta: '#D69CB8', cyan: '#6FC7BE', white: '#CFC6B8',
+        brightBlack: '#776F68', brightRed: '#F2A08A', brightGreen: '#B8DD98', brightYellow: '#F5D48A', brightBlue: '#A0C8E8', brightMagenta: '#E8B8CE', brightCyan: '#90DCD3', brightWhite: '#FAF4EA'
+      }
+    },
+    fonts: [], cursorStyle: 'underline', padding: { top: 34, right: 40, bottom: 66, left: 40 }
+  },
+  hanokNight: {
+    id: 'hanokNight', name: '한옥 창호지', hint: '등불 비치는 창호지 문', light: true,
+    palette: {
+      background: '#F2EADA', foreground: '#2E2822', cursor: '#7A4A2A', selection: '#B0703A33',
+      userBlock: '#E6D8BC', userBlockHover: '#DDCCAA',
+      ansi: {
+        black: '#2E2822', red: '#9E3A2E', green: '#4E6B3A', yellow: '#8A6418', blue: '#2F4E70', magenta: '#80405E', cyan: '#2E6A66', white: '#6C6258',
+        brightBlack: '#5E544A', brightRed: '#B84A3A', brightGreen: '#5E8046', brightYellow: '#A67A20', brightBlue: '#3D6490', brightMagenta: '#984E72', brightCyan: '#388280', brightWhite: '#8A7F72'
+      }
+    },
+    fonts: [], cursorStyle: 'block', padding: { top: 40, right: 40, bottom: 40, left: 40 }
+  },
+  aquarium: {
+    id: 'aquarium', name: '픽셀 수족관', hint: '물고기가 헤엄치는 픽셀 어항', light: false,
+    palette: {
+      background: '#0F3350', foreground: '#E8F4FA', cursor: '#FFD866', selection: '#7FD8F055',
+      userBlock: '#17425F', userBlockHover: '#1E4E6E',
+      ansi: {
+        black: '#2A4A62', red: '#FF8A7A', green: '#8EE6A0', yellow: '#FFD866', blue: '#7FC4FF', magenta: '#E4A0F0', cyan: '#6FE6E8', white: '#C8DCE8',
+        brightBlack: '#6A8CA4', brightRed: '#FFA898', brightGreen: '#AEF2BC', brightYellow: '#FFE594', brightBlue: '#A6D6FF', brightMagenta: '#F0BEF8', brightCyan: '#97F2F3', brightWhite: '#FFFFFF'
+      }
+    },
+    fonts: PIXEL_FONTS, cursorStyle: 'underline', padding: { top: 40, right: 36, bottom: 56, left: 36 }
+  },
+  retroOs: {
+    id: 'retroOs', name: '레트로 데스크톱', hint: '옛날 컴퓨터 창 속 터미널', light: false,
+    palette: {
+      background: '#000000', foreground: '#C8C8C8', cursor: '#C8C8C8', selection: '#00008099',
+      userBlock: '#1C1C2A', userBlockHover: '#262636',
+      ansi: {
+        black: '#3A3A3A', red: '#E06C6C', green: '#7FD07F', yellow: '#E8C46A', blue: '#7FA8F0', magenta: '#D08AD8', cyan: '#6FCFD8', white: '#C0C0C0',
+        brightBlack: '#808080', brightRed: '#FF8F8F', brightGreen: '#A0EBA0', brightYellow: '#FFE08A', brightBlue: '#A0C4FF', brightMagenta: '#ECA8F2', brightCyan: '#90EBF2', brightWhite: '#FFFFFF'
+      }
+    },
+    fonts: [], cursorStyle: 'underline', padding: { top: 62, right: 24, bottom: 70, left: 100 }
   }
 }
 

@@ -4,7 +4,7 @@ import type { TerminalSkinId } from '@shared/settings'
  * 스킨마다 반응 효과의 모양. 커서에서 튀는 조각의 모양·색, 테두리 빛, "작업 중" 문구, "응답 완료" 알림.
  * 스킨 색의 원천이라 색 값을 직접 둔다.
  */
-export type ParticleShape = 'drop' | 'heart' | 'paw' | 'leaf' | 'speck' | 'graphite' | 'star' | 'block' | 'spark'
+export type ParticleShape = 'drop' | 'heart' | 'paw' | 'leaf' | 'speck' | 'graphite' | 'star' | 'block' | 'spark' | 'splash' | 'petal' | 'bubble'
 
 export interface FxStyle {
   /** 글자를 칠 때 커서에서 튀는 조각 */
@@ -44,6 +44,23 @@ export const FX_STYLES: Record<Exclude<TerminalSkinId, 'default'>, FxStyle> = {
   pixelNight: {
     typing: ['spark', 'star'], burst: ['star', 'spark'], colors: ['#FFF3B0', '#FFD866', '#A6CAFF', '#FFFFFF'],
     glow: '#FFD866', working: '작업 중', done: null
+  },
+  rainCafe: {
+    typing: ['drop', 'splash'], burst: ['drop', 'splash', 'drop'], colors: ['#BFE0F2', '#E6F2FA', '#9CC8E2'],
+    glow: '#F2B66B', working: '생각 중', done: { icon: '☕', text: '한 잔 더 · 완료' }
+  },
+  hanokNight: {
+    typing: ['petal'], burst: ['petal', 'petal', 'drop'], colors: ['#F2B8C6', '#E890A8', '#FBE2E8', '#C9707F'],
+    glow: '#F2A65A', working: '먹 가는 중', done: { icon: '梅', text: '응답 완료' }
+  },
+  aquarium: {
+    typing: ['bubble'], burst: ['bubble', 'bubble', 'spark'], colors: ['#BFF0FF', '#E8FBFF', '#7FD8F0'],
+    glow: '#6FE6E8', working: '헤엄치는 중', done: { icon: '✦', text: '보물 발견 · 응답 완료' }
+  },
+  retroOs: {
+    // 레트로 창은 글자마다 조각을 튀기지 않는다(제목 표시줄과 작업 표시줄이 반응한다)
+    typing: [], burst: [], colors: ['#C0C0C0'],
+    glow: '#3A6EA5', working: '작업 중', done: null
   }
 }
 

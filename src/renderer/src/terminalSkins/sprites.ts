@@ -184,3 +184,97 @@ export const DIAMOND: Sprite = {
   ],
   colors: { c: '#4FD8E8', C: '#9FF0F7', W: '#FFFFFF', d: '#2A9BB0' }
 }
+
+/** 흰 줄무늬 주황 물고기(오른쪽을 본다) */
+export const FISH_CLOWN: Sprite = {
+  rows: [
+    '....kkk.......',
+    '...kowok..kk..',
+    '.kkowwookkok..',
+    'kooowwooowook.',
+    'koeowwooowoook',
+    'kooowwooowook.',
+    '.kkowwookkok..',
+    '...kowok..kk..',
+    '....kkk.......'
+  ].map((r) => r.split('').reverse().join('')),
+  colors: { k: '#3A1A10', o: '#F27A2A', w: '#FFFFFF', e: '#101018' }
+}
+
+/** 노란 물고기 */
+export const FISH_YELLOW: Sprite = {
+  rows: [
+    '.....yy......',
+    '...yyyyy...y.',
+    '..yyyyyyy.yy.',
+    '.yeyyyyyyyyy.',
+    'yyyyyyyyyyyy.',
+    '.yyyyyyyy.yy.',
+    '..yyyyyy...y.',
+    '....yy.......'
+  ],
+  colors: { y: '#F2D040', e: '#101018' }
+}
+
+/** 파란 물고기(노란 꼬리) */
+export const FISH_BLUE: Sprite = {
+  rows: [
+    '....bbbb.......',
+    '..bbbbbbbb...yy',
+    '.bebbbbbbbbbyy.',
+    'bbbbkkkkbbbbyy.',
+    '.bbbbbbbbbbbyy.',
+    '..bbbbbbbb...yy',
+    '....bbbb.......'
+  ],
+  colors: { b: '#3A6EE8', k: '#1A2A6A', y: '#F2D040', e: '#FFFFFF' }
+}
+
+/** 작은 은빛 물고기 */
+export const FISH_SMALL: Sprite = {
+  rows: [
+    '..ss....',
+    '.sssss.s',
+    'sesssss.',
+    '.sssss.s',
+    '..ss....'
+  ],
+  colors: { s: '#B8D8E8', e: '#101018' }
+}
+
+const CHEST_COLORS = { k: '#2A1808', w: '#8A5A2A', W: '#B07A3A', g: '#E8B04A', G: '#FFE08A', d: '#1A0E04' }
+
+/** 닫힌 보물 상자 */
+export const CHEST: Sprite = {
+  rows: [
+    '..kkkkkkkkkkkk..',
+    '.kWWWWWWWWWWWWk.',
+    'kWwwwwgwwgwwwwWk',
+    'kwwwwwgwwgwwwwwk',
+    'kggggggGGggggggk',
+    'kwwwwwgGGgwwwwwk',
+    'kwwwwwgggwwwwwwk',
+    'kWwwwwgwwgwwwwWk',
+    'kwwwwwgwwgwwwwwk',
+    'kkkkkkkkkkkkkkkk'
+  ],
+  colors: CHEST_COLORS
+}
+
+/** 열린 보물 상자(안에 금화) */
+export const CHEST_OPEN: Sprite = {
+  rows: [
+    '..kkkkkkkkkkkk..',
+    '.kWWWWWWWWWWWWk.',
+    'kWwwwwgwwgwwwwWk',
+    'kkkkkkkkkkkkkkkk',
+    'kdGgGgGGgGgGgGdk',
+    'kGgGGgGgGGgGgGGk',
+    'kggggggGGggggggk',
+    'kwwwwwgGGgwwwwwk',
+    'kWwwwwgwwgwwwwWk',
+    'kwwwwwgwwgwwwwwk',
+    'kkkkkkkkkkkkkkkk'
+  ],
+  colors: CHEST_COLORS
+}

@@ -37,7 +37,7 @@ function pick<T>(list: T[]): T {
 /** 커서에서 n 개를 튀긴다. dist: 날아가는 거리(px), size: 크기 배율 */
 function spawn(n: number, shapes: ParticleShape[], dist: number, size: number, life: number): void {
   const s = style.value
-  if (!s) return
+  if (!s || shapes.length === 0) return
   const born: Particle[] = []
   for (let i = 0; i < n; i++) {
     const angle = Math.random() * Math.PI * 2
@@ -65,6 +65,8 @@ watch(() => props.fx.enter, () => {
   const s = style.value
   if (!s) return
   spawn(12, s.burst, 70, 1.6, 750)
+  // 레트로 창은 테두리 빛·고리 대신 제목 표시줄이 번쩍인다(장식 쪽)
+  if (props.skin === 'retroOs') return
   flash.value++
   const r = { n: flash.value, x: props.fx.cursorX, y: props.fx.cursorY }
   ring.value = r
@@ -90,6 +92,20 @@ watch(() => props.fx.done, () => {
   const n = toast.value
   later(() => { if (toast.value === n) toastOn.value = false }, 2800)
 })
+
+/** 레트로 창: 응답이 끝나면 작업 표시줄 시계 위에 알림 풍선이 떴다가 사라진다 */
+const balloon = ref(0)
+const balloonOn = ref(false)
+watch(() => props.fx.done, () => {
+  if (props.skin !== 'retroOs') return
+  balloon.value++
+  balloonOn.value = true
+  const n = balloon.value
+  later(() => { if (balloon.value === n) balloonOn.value = false }, 4200)
+})
+
+/** 레트로 창의 모래시계 아이콘(작업 중 표시에 쓴다) */
+const HOURGLASS = 'M3 1h10v2h-1v3l-3 2 3 2v3h1v2h-10v-2h1v-3l3-2-3-2v-3h-1z'
 
 onBeforeUnmount(() => {
   for (const t of timers) clearTimeout(t)
@@ -120,12 +136,19 @@ onBeforeUnmount(() => {
     <div v-if="working" class="badge">
       <PixelArt v-if="skin === 'voxelCave'" class="ic pick" :sprite="PICKAXE" />
       <PixelArt v-else-if="skin === 'pixelCat'" class="ic beat" :sprite="HEART" />
+      <svg v-else-if="skin === 'retroOs'" class="ic hourglass" viewBox="0 0 16 16"><path :d="HOURGLASS" /></svg>
       <i v-else class="ic" :class="`ic-${skin}`"></i>
       <span>Claude {{ style.working }}</span><span class="dots"><i></i><i></i><i></i></span>
     </div>
 
     <div v-if="toastOn && style.done" :key="`t${toast}`" class="toast">
       <b class="toast-ic">{{ style.done.icon }}</b><span>{{ style.done.text }}</span>
+    </div>
+
+    <div v-if="balloonOn" :key="`b${balloon}`" class="balloon">
+      <div class="balloon-title"><span>알림</span><i class="balloon-x">×</i></div>
+      <div class="balloon-body"><b class="balloon-ic">i</b><span>작업이 완료되었습니다</span></div>
+      <div class="balloon-ok">확인</div>
     </div>
   </div>
 </template>
@@ -170,6 +193,17 @@ onBeforeUnmount(() => {
     radial-gradient(circle at 84% 38%, var(--c) 0 13%, transparent 15%);
   width: calc(10px * var(--s)); height: calc(10px * var(--s));
 }
+.p.splash { background: none; border: calc(1.5px * var(--s)) solid var(--c); border-radius: 50%; width: calc(6px * var(--s)); height: calc(4px * var(--s)); }
+.p.petal { width: calc(8px * var(--s)); height: calc(6px * var(--s)); border-radius: 70% 0 70% 0; opacity: .95; }
+.p.bubble {
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .95) 0 18%, transparent 22%); border: calc(1.2px * var(--s)) solid var(--c); border-radius: 50%;
+  animation-name: rise;
+}
+@keyframes rise {
+  0% { transform: translate(0, 0) scale(.5); opacity: 1; }
+  80% { opacity: .9; }
+  100% { transform: translate(calc(var(--dx) * .35), calc(-30px - 12px * var(--s))) scale(1.1); opacity: 0; }
+}
 .p.heart { background: none; width: calc(10px * var(--s)); height: calc(9px * var(--s)); }
 .heart-img { width: 100%; height: 100%; }
 
@@ -204,7 +238,27 @@ onBeforeUnmount(() => {
 .fx-doodle .badge { bottom: 1px; color: #1E3A8F; background: #FFF19A; box-shadow: 1px 2px 3px rgba(60, 50, 20, .22); transform: rotate(-1deg); font-family: "Nanum Pen Script", "Gaegu", "Segoe Print", cursive; font-size: 14px; }
 .fx-voxelCave .badge { left: 84px; bottom: 26px; height: 16px; background: rgba(16, 18, 22, .92); color: #9BEF7A; box-shadow: 0 0 0 2px #7D838C; text-shadow: 1px 1px 0 #000; }
 .fx-pixelNight .badge { left: var(--pl); bottom: 14px; background: #1B1A17; color: #FFD866; box-shadow: 0 0 0 2px #9AA1AB, 0 0 0 4px #0C1018; }
-.fx-pixelCat .badge, .fx-voxelCave .badge, .fx-pixelNight .badge { font-family: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace); }
+.fx-rainCafe .badge {
+  left: 118px; bottom: 16px; height: 22px; padding: 0 10px 0 8px; background: #2B2622; color: #F4EEE2; border: 3px solid #7A5A3C; border-radius: 3px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .4); font-family: "Segoe Print", "Nanum Pen Script", var(--term-font, sans-serif); font-weight: 400;
+}
+.fx-hanokNight .badge { left: auto; right: calc(var(--pr) + 4px); bottom: 9px; background: rgba(242, 234, 218, .94); color: #2E2822; border: 1px solid #7A5634; border-radius: 2px; font-family: "Batang", "Noto Serif KR", serif; }
+.fx-aquarium .badge { left: var(--pl); bottom: 18px; background: rgba(10, 36, 58, .9); color: #BFF0FF; box-shadow: 0 0 0 2px #6FB8D8, 0 0 0 4px #0A2238; }
+.fx-retroOs .badge {
+  left: 232px; bottom: 4px; height: 22px; padding: 0 10px 0 6px; background: #D4D0C8; color: #000; font-weight: 400;
+  box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #FFFFFF, inset 2px 2px 0 #404040;
+  background-image: repeating-conic-gradient(#D4D0C8 0 25%, #E8E6E0 0 50%); background-size: 2px 2px;
+  font-family: Tahoma, "MS Sans Serif", "Malgun Gothic", sans-serif; animation: none;
+}
+.ic-rainCafe { width: 10px; height: 12px; border-radius: 0 0 4px 4px; background: #E8DCC8; box-shadow: 3px -2px 0 -1px #E8DCC8; animation: steam-ic 1.2s ease-in-out infinite; }
+@keyframes steam-ic { 50% { transform: translateY(-2px); opacity: .7; } }
+.ic-hanokNight { width: 6px; height: 13px; background: #2E2822; border-radius: 1px; transform: rotate(25deg); animation: grind 700ms ease-in-out infinite alternate; }
+@keyframes grind { from { transform: translateX(-3px) rotate(25deg); } to { transform: translateX(3px) rotate(15deg); } }
+.ic-aquarium { border: 2px solid #BFF0FF; border-radius: 50%; width: 10px; height: 10px; animation: bub 900ms ease-in infinite; }
+@keyframes bub { 0% { transform: translateY(4px) scale(.6); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-5px) scale(1); opacity: 0; } }
+.ic.hourglass { width: 14px; height: 14px; fill: #000; animation: hg 1.4s steps(1) infinite; }
+@keyframes hg { 50% { transform: rotate(180deg); } }
+.fx-aquarium .badge, .fx-pixelCat .badge, .fx-voxelCave .badge, .fx-pixelNight .badge { font-family: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace); }
 
 /* ── 응답 완료 알림 ── */
 .toast {
@@ -226,4 +280,27 @@ onBeforeUnmount(() => {
 .fx-pixelCat .toast-ic { color: #F2557A; font-size: 15px; }
 .fx-garden .toast { right: 44px; bottom: 21px; background: #2E2218; color: #FAF4E2; border: 2px solid #6E4C33; border-radius: 4px; }
 .fx-garden .toast-ic { color: #F28FB5; font-size: 17px; }
+.fx-rainCafe .toast { left: 118px; right: auto; bottom: 16px; height: 26px; background: #2B2622; color: #F4EEE2; border: 3px solid #7A5A3C; border-radius: 3px; font-family: "Segoe Print", "Nanum Pen Script", var(--term-font, sans-serif); font-weight: 400; }
+.fx-rainCafe .toast-ic { font-size: 15px; }
+.fx-hanokNight .toast { right: calc(var(--pr) + 4px); bottom: 8px; background: rgba(242, 234, 218, .96); color: #2E2822; border: 1px solid rgba(158, 58, 46, .5); border-radius: 2px; font-family: "Batang", "Noto Serif KR", serif; }
+.fx-hanokNight .toast-ic { background: #A8322A; color: #F2EADA; border-radius: 3px; font-size: 13px; transform: rotate(-6deg); animation: stamp 500ms cubic-bezier(.3, 1.6, .5, 1); }
+.fx-aquarium .toast { right: calc(var(--pr) + 4px); bottom: 16px; background: rgba(10, 36, 58, .94); color: #FFE594; box-shadow: 0 0 0 2px #E8B04A, 0 0 0 4px #0A2238; font-family: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace); }
+.fx-aquarium .toast-ic { color: #FFE594; font-size: 15px; animation: spin 1.4s linear infinite; }
+
+/* ── 레트로 창: 작업 표시줄 시계 위의 알림 풍선 ── */
+.balloon {
+  position: absolute; right: 10px; bottom: 36px; width: 226px; background: #FFFFE1; color: #000; border: 1px solid #000; border-radius: 6px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .35); font: 12px/1.4 Tahoma, "MS Sans Serif", "Malgun Gothic", sans-serif;
+  animation: balloon 4200ms ease-out forwards;
+}
+.balloon::after { content: ''; position: absolute; right: 30px; bottom: -11px; border: 6px solid transparent; border-top: 6px solid #000; border-right-width: 0; border-left-width: 10px; }
+@keyframes balloon { 0% { transform: translateY(10px); opacity: 0; } 6% { transform: translateY(0); opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+.balloon-title { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 0; font-weight: 700; }
+.balloon-x { font-style: normal; width: 13px; height: 13px; display: grid; place-items: center; border: 1px solid #808080; border-radius: 2px; font-size: 11px; line-height: 1; }
+.balloon-body { display: flex; align-items: center; gap: 8px; padding: 6px 10px 4px; }
+.balloon-ic { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: #2155C8; color: #FFF; font: italic 700 13px Georgia, serif; }
+.balloon-ok {
+  margin: 2px auto 8px; width: 70px; height: 20px; display: grid; place-items: center; background: #D4D0C8;
+  box-shadow: inset -1px -1px 0 #404040, inset 1px 1px 0 #FFFFFF, inset -2px -2px 0 #808080, 0 0 0 1px #000;
+}
 </style>
