@@ -12,6 +12,7 @@ import RainCafeDecor from './decor/RainCafeDecor.vue'
 import HanokNightDecor from './decor/HanokNightDecor.vue'
 import AquariumDecor from './decor/AquariumDecor.vue'
 import RetroOsDecor from './decor/RetroOsDecor.vue'
+import MaineCoonDecor from './decor/MaineCoonDecor.vue'
 import './skins.css'
 
 /** 스킨의 둘레·뒤 장식. 기본 스킨은 장식이 없다. 장식은 글 뒤에만 그리고 마우스를 받지 않는다 */
@@ -27,7 +28,8 @@ const DECOR: Partial<Record<TerminalSkinId, Component>> = {
   rainCafe: RainCafeDecor,
   hanokNight: HanokNightDecor,
   aquarium: AquariumDecor,
-  retroOs: RetroOsDecor
+  retroOs: RetroOsDecor,
+  maineCoon: MaineCoonDecor
 }
 </script>
 

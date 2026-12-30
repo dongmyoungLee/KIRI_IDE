@@ -180,6 +180,19 @@ export const SKINS: Record<TerminalSkinId, SkinDef> = {
       }
     },
     fonts: [], cursorStyle: 'underline', padding: { top: 62, right: 24, bottom: 70, left: 100 }
+  },
+  maineCoon: {
+    id: 'maineCoon', name: '메인쿤', hint: '통나무 오두막 나무 액자 위에 턱을 괸 메인쿤', light: false,
+    palette: {
+      background: '#1E140E', foreground: '#EFE3CC', cursor: '#F2B84B', selection: '#F2B84B44',
+      userBlock: '#3A2A1E', userBlockHover: '#46342A',
+      ansi: {
+        black: '#958474', red: '#F08A6A', green: '#B4D07E', yellow: '#F2C25A', blue: '#8FB4E8', magenta: '#DDA0C8', cyan: '#80CFC2', white: '#D8CCB6',
+        brightBlack: '#A89888', brightRed: '#F8A68A', brightGreen: '#C8E09A', brightYellow: '#F8D47E', brightBlue: '#AEC8F0', brightMagenta: '#ECBCDC', brightCyan: '#A0E0D6', brightWhite: '#FBF4E6'
+      }
+    },
+    // 오른쪽은 고양이 자리라 넉넉히 비운다(귀 쪽만 조금 겹친다). 아래는 나무 받침대 자리
+    fonts: [], cursorStyle: 'block', padding: { top: 40, right: 230, bottom: 60, left: 44 }
   }
 }
 

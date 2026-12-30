@@ -41,6 +41,19 @@ describe('터미널 스킨 목록', () => {
     expect(SKINS.hanokNight.light).toBe(true)
     expect(SKINS.retroOs.palette?.background).toBe('#000000')
   })
+  it('메인쿤 스킨은 어두운 색·고양이 자리 여백·반응 모양을 갖췄다', () => {
+    const s = SKINS.maineCoon
+    expect(s.palette).not.toBeNull()
+    expect(s.light).toBe(false)
+    expect(SKIN_LIST.at(-1)?.id).toBe('maineCoon')
+    // 오른쪽 아래 고양이를 글이 되도록 비켜 가게 오른쪽 여백을 넉넉히 둔다
+    expect(s.padding.right).toBeGreaterThanOrEqual(200)
+    const fx = fxStyleOf('maineCoon')
+    expect(fx?.working).toBeTruthy()
+    expect(fx?.typing).toContain('paw')
+    // 응답 완료는 장식(웃는 고양이와 말풍선)이 알린다
+    expect(fx?.done).toBeNull()
+  })
   it('기본이 아닌 스킨은 모두 반응 모양이 있다', () => {
     for (const s of SKIN_LIST) expect(fxStyleOf(s.id) === null).toBe(s.id === 'default')
   })
@@ -53,6 +66,23 @@ describe('터미널 스킨 목록', () => {
       if (!s.palette) continue
       const [a, b] = [lum(s.palette.foreground), lum(s.palette.background)].sort((x, y) => y - x)
       expect((a + .05) / (b + .05), s.id).toBeGreaterThanOrEqual(7)
+    }
+  })
+})
+
+describe('메인쿤 스킨 색', () => {
+  it('짙은 갈색 화면에서 16색 글자가 모두 읽힌다(대비 4.5 이상)', () => {
+    const lum = (hex: string): number => {
+      const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4))
+      return .2126 * ch[0] + .7152 * ch[1] + .0722 * ch[2]
+    }
+    const p = SKINS.maineCoon.palette
+    expect(p).not.toBeNull()
+    if (!p) return
+    const bg = lum(p.background)
+    for (const k of ANSI_KEYS) {
+      const [a, b] = [lum(p.ansi[k]), bg].sort((x, y) => y - x)
+      expect((a + .05) / (b + .05), k).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

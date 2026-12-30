@@ -68,7 +68,7 @@ describe('터미널 스킨 설정', () => {
   })
   it('isTerminalSkin 은 목록에 있는 id 만 받는다', () => {
     for (const id of TERMINAL_SKIN_IDS) expect(isTerminalSkin(id)).toBe(true)
-    for (const id of ['rainCafe', 'hanokNight', 'aquarium', 'retroOs']) expect(isTerminalSkin(id)).toBe(true)
+    for (const id of ['rainCafe', 'hanokNight', 'aquarium', 'retroOs', 'maineCoon']) expect(isTerminalSkin(id)).toBe(true)
     expect(isTerminalSkin('Default')).toBe(false)
     expect(isTerminalSkin(null)).toBe(false)
   })

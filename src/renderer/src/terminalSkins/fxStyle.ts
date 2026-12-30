@@ -61,6 +61,11 @@ export const FX_STYLES: Record<Exclude<TerminalSkinId, 'default'>, FxStyle> = {
     // 레트로 창은 글자마다 조각을 튀기지 않는다(제목 표시줄과 작업 표시줄이 반응한다)
     typing: [], burst: [], colors: ['#C0C0C0'],
     glow: '#3A6EA5', working: '작업 중', done: null
+  },
+  maineCoon: {
+    // 응답 완료는 장식이 알린다(고양이 웃음 + "다 됐다냥" 말풍선 + 반짝이)
+    typing: ['paw'], burst: ['paw', 'heart', 'star'], colors: ['#EFE3CC', '#F2B84B', '#F2A0A8', '#D9A866'],
+    glow: '#F2B84B', working: '골골 생각 중', done: null
   }
 }
 

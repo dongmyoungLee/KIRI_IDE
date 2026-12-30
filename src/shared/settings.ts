@@ -65,7 +65,7 @@ export function envNameError(name: string): string {
 }
 
 /** 터미널 스킨 id. 순서는 설정 화면의 카드 순서다 */
-export const TERMINAL_SKIN_IDS = ['default', 'hanji', 'pixelCat', 'garden', 'doodle', 'voxelCave', 'pixelNight', 'rainCafe', 'hanokNight', 'aquarium', 'retroOs'] as const
+export const TERMINAL_SKIN_IDS = ['default', 'hanji', 'pixelCat', 'garden', 'doodle', 'voxelCave', 'pixelNight', 'rainCafe', 'hanokNight', 'aquarium', 'retroOs', 'maineCoon'] as const
 export type TerminalSkinId = typeof TERMINAL_SKIN_IDS[number]
 
 export function isTerminalSkin(v: unknown): v is TerminalSkinId {

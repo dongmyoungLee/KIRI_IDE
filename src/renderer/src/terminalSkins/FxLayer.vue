@@ -256,6 +256,19 @@ onBeforeUnmount(() => {
 @keyframes grind { from { transform: translateX(-3px) rotate(25deg); } to { transform: translateX(3px) rotate(15deg); } }
 .ic-aquarium { border: 2px solid #BFF0FF; border-radius: 50%; width: 10px; height: 10px; animation: bub 900ms ease-in infinite; }
 @keyframes bub { 0% { transform: translateY(4px) scale(.6); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-5px) scale(1); opacity: 0; } }
+/* 메인쿤: 아래 나무 받침대 위에 붙은 크림색 이름표 */
+.fx-maineCoon .badge { left: var(--pl); bottom: 26px; height: 18px; padding: 0 9px 0 6px; background: #F4E8D0; color: #5A3A1E; font-size: 11.5px; box-shadow: 0 0 0 2px #5A3A1E, 2px 2px 0 2px rgba(40, 24, 12, .45); }
+.ic-maineCoon {
+  width: 12px; height: 12px;
+  background:
+    radial-gradient(circle at 50% 72%, #8A5A34 0 28%, transparent 30%),
+    radial-gradient(circle at 18% 38%, #8A5A34 0 13%, transparent 15%),
+    radial-gradient(circle at 40% 16%, #8A5A34 0 13%, transparent 15%),
+    radial-gradient(circle at 62% 16%, #8A5A34 0 13%, transparent 15%),
+    radial-gradient(circle at 84% 38%, #8A5A34 0 13%, transparent 15%);
+  animation: pawstep 900ms steps(2) infinite;
+}
+@keyframes pawstep { 50% { transform: translateY(-2px) rotate(-12deg); } }
 .ic.hourglass { width: 14px; height: 14px; fill: #000; animation: hg 1.4s steps(1) infinite; }
 @keyframes hg { 50% { transform: rotate(180deg); } }
 .fx-aquarium .badge, .fx-pixelCat .badge, .fx-voxelCave .badge, .fx-pixelNight .badge { font-family: "GalmuriMono11", "Galmuri11", "DungGeunMo", var(--term-font, monospace); }
